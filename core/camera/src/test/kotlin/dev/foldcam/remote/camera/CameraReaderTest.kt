@@ -11,7 +11,10 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 private val THREE_MODES = listOf(CameraMode.PHOTO, CameraMode.VIDEO, CameraMode.PORTRAIT)
 
-/** Dump uiautomator dari Meizu, sama dengan yang dilihat layanan aksesibilitas. */
+/**
+ * Dump uiautomator dari Meizu. Dump penuh memuat view "tidak penting"; layanan aksesibilitas baru
+ * melihat isi yang sama dengan flagIncludeNotImportantViews.
+ */
 private fun dump(name: String): List<ScreenNode> {
     val file = File("../../docs/superpowers/specs/flyme-dumps/$name.xml")
     val elements =

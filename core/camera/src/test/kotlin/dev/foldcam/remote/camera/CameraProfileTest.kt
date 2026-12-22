@@ -37,6 +37,16 @@ class CameraProfileTest {
     }
 
     @Test
+    fun theServiceAsksForViewsTheSystemThinksUnimportant() {
+        // Akar mode Flyme (camera_video_root) wadah "tidak penting": tanpa flag ini tiap mode terbaca Lain.
+        val xml = File("src/main/res/xml/shutter_service.xml").readText()
+        val flags = Regex("""android:accessibilityFlags="([^"]+)"""").find(xml)!!.groupValues[1].split("|")
+
+        assertTrue("flagReportViewIds" in flags)
+        assertTrue("flagIncludeNotImportantViews" in flags)
+    }
+
+    @Test
     fun recognisesShutterNodes() {
         assertTrue(oppo.isShutter("com.oplus.camera:id/shutter_button", null, null))
         assertTrue(oppo.isShutter(null, null, "Shutter"))
