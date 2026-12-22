@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-val spikeToken: String =
+val linkToken: String =
     Properties()
         .apply {
             val file = rootProject.file("local.properties")
@@ -32,7 +32,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.0.1"
-        buildConfigField("String", "SPIKE_TOKEN", "\"$spikeToken\"")
+        buildConfigField("String", "LINK_TOKEN", "\"$linkToken\"")
     }
 
     buildFeatures {
@@ -75,14 +75,7 @@ dependencies {
     testImplementation(libs.coroutines.test)
 }
 
-// Kode spike akan dibuang, jadi tidak dilint.
-ktlint {
-    filter { exclude { "/spike/" in it.file.invariantSeparatorsPath } }
-}
-
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt.yml"))
 }
-
-tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach { exclude("**/spike/**") }

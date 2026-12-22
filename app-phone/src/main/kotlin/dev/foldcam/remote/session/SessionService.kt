@@ -59,7 +59,7 @@ class SessionService : Service() {
         share = screen
         manager.captureStarted()
         CameraController.keepScreenOn(true)
-        val doors = PhoneLinks(this, BuildConfig.SPIKE_TOKEN)
+        val doors = PhoneLinks(this, BuildConfig.LINK_TOKEN)
         val control =
             ControlServer(doors::wifiHost, ::batteryPercent, CommandLedger()) {
                 runBlocking { CameraController.pressShutter() }

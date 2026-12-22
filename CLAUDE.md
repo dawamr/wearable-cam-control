@@ -4,18 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-M0 spike in progress. App code lives in the `spike` packages and is meant to be thrown away; `:shared:protocol` is kept. The plan is `docs/superpowers/plans/2026-12-22-setup-dan-spike-m0.md`, the spec sits in `docs/superpowers/specs/`, and progress is tracked in Beads.
+Wiring stage 1 is in: the v0.1 UI runs on the real preview and shutter (phone `session` package, watch `session` package, `:core:transport`, `:core:media`, `:core:camera`). The M0 spike code is gone. Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads. Next stages: code pairing with auto reconnect, timer and video, then mode, zoom and calibration; their controls are hidden on the real data source until then.
 
 ```bash
 ./scripts/gw assembleDebug                                           # both debug APKs
 ./scripts/gw testDebugUnitTest :shared:protocol:test                 # all unit tests
 ./scripts/gw :shared:protocol:test --tests '*FrameCodecTest'         # one test class
-./scripts/gw :shared:protocol:ktlintCheck :shared:protocol:detekt    # lint
+./scripts/gw ktlintCheck detekt --max-workers=1 --no-parallel        # lint (parallel ktlint workers crashed with SIGSEGV)
 ```
 
-The launcher of both apps is the v0.1 UI (`ui` packages) running on fake data; the working preview and shutter are still the `spike` activities (`am start -n dev.foldcam.remote/.spike.SpikeActivity`, watch: `.wear.spike.ViewfinderActivity`). Open any UI state with `--es scene <name>` on `.ui.MainActivity` (watch: `.wear.ui.MainActivity`). `:shared:design` holds colors and sizes. Lint everything with `./scripts/gw ktlintCheck detekt --max-workers=1 --no-parallel` (parallel ktlint workers crashed with SIGSEGV); spike code is excluded.
+In debug builds, open any UI state on fake data with `--es scene <name>` on `.ui.MainActivity` (watch: `.wear.ui.MainActivity`). `:shared:design` holds colors and sizes. The phone app uses Hilt; `kotlin-metadata-jvm` is on the processor path because Hilt 2.61 cannot read Kotlin 2.5 metadata by itself.
 
-v0.1 targets two phones: Oppo Find N3 and Meizu 20 Infinity (Flyme camera, shutter must be touched rather than clicked, and the app must be allowed to run in the background).
+The watch always starts on Bluetooth: the phone answers with its Wi-Fi address, the watch moves video and control to TCP (47800/47801) if it can, and then closes the Bluetooth control channel, because Bluetooth traffic stalled the Wi-Fi preview. Both apps share a fixed token from `local.properties` until code pairing exists, so no APK is released before that.
+
+v0.1 targets two phones: Oppo Find N3 and Meizu 20 Infinity (Flyme camera, shutter must be touched rather than clicked, and the app must be allowed to run in the background). Brand differences live in `CameraProfile` in `:core:camera`; its package list must match `res/xml/shutter_service.xml`.
 
 `scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25). `local.properties` (not committed) holds `sdk.dir` and `foldcam.spikeToken`.
 
@@ -34,7 +36,7 @@ The defining constraint: the app never opens the camera. It mirrors the screen w
 
 Also ruled out: cloud, accounts, analytics/telemetry, any internet traffic; iOS; gallery or editing; burst, RAW, manual controls; Retrofit/Ktor, Firebase, ExoPlayer/Media3, Room, FFmpeg.
 
-## Architecture (planned)
+## Architecture
 
 Kotlin, Jetpack Compose + Material 3 on the phone, Compose for Wear OS on the watch, MVVM with unidirectional data flow (one immutable `UiState` per screen), Hilt, Coroutines/Flow, DataStore.
 

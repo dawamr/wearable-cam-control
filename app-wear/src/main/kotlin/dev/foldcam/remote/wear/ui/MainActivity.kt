@@ -72,7 +72,7 @@ class WatchViewModel : ViewModel() {
     }
 
     private fun real(context: Context): RealWatchSource {
-        val selector = LinkSelector(AndroidConnectors(context, BuildConfig.SPIKE_TOKEN))
+        val selector = LinkSelector(AndroidConnectors(context, BuildConfig.LINK_TOKEN))
         return RealWatchSource(viewModelScope, { AndroidWatchLink(selector.open()) }, Dispatchers.IO) {
             UUID.randomUUID().toString()
         }

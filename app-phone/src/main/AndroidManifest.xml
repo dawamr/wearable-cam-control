@@ -21,15 +21,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".spike.SpikeActivity"
-            android:exported="true" />
         <service
             android:name=".session.SessionService"
-            android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
-        <service
-            android:name=".spike.ScreenCaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
     </application>
