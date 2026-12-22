@@ -182,6 +182,7 @@ class ScreenCaptureService : Service() {
         running.value = true
         startVideoServer()
         startControlServer()
+        listenBluetooth("FoldCam-video", Endpoints.VIDEO_UUID) { serveVideo(VideoProfile.BLUETOOTH, it) }
     }
 
     private fun startVideoServer() {

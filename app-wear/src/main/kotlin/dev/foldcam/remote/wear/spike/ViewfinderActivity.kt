@@ -28,7 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.Text
+import dev.foldcam.remote.protocol.Endpoints
 import dev.foldcam.remote.protocol.FrameCodec
 import dev.foldcam.remote.protocol.VideoProfile
 import dev.foldcam.remote.wear.BuildConfig
@@ -47,6 +49,7 @@ class ViewfinderActivity : ComponentActivity() {
 
     private var meter = FpsMeter()
     private var shot by mutableStateOf("")
+    private var profile by mutableStateOf(VideoProfile.WIFI)
     private val shutter by lazy { ShutterLink(this, ::showShot) }
 
     private val bluetoothPermission =
@@ -62,6 +65,7 @@ class ViewfinderActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (intent.getStringExtra("link") == "bt") profile = VideoProfile.BLUETOOTH
         if (Build.VERSION.SDK_INT >= 31) {
             bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
         } else {
@@ -78,7 +82,13 @@ class ViewfinderActivity : ComponentActivity() {
             }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 AndroidView(factory = { viewfinder() }, modifier = Modifier.fillMaxSize())
-                Text(stats, Modifier.align(Alignment.TopCenter).padding(top = 20.dp).background(Color(0x80000000)))
+                Column(
+                    Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(stats, Modifier.background(Color(0x80000000)))
+                    CompactButton(onClick = ::switchLink) { Text(if (profile == VideoProfile.WIFI) "Wi-Fi" else "BT") }
+                }
                 Column(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -149,7 +159,13 @@ class ViewfinderActivity : ComponentActivity() {
         stopStream()
         error = null
         meter = FpsMeter()
-        stream = thread(name = "foldcam-receive") { receive(target, VideoProfile.WIFI) }
+        val selected = profile
+        stream = thread(name = "foldcam-receive") { receive(target, selected) }
+    }
+
+    private fun switchLink() {
+        profile = if (profile == VideoProfile.WIFI) VideoProfile.BLUETOOTH else VideoProfile.WIFI
+        start()
     }
 
     private fun stopStream() {
@@ -165,7 +181,12 @@ class ViewfinderActivity : ComponentActivity() {
     ) {
         var decoder: AvcDecoder? = null
         try {
-            val active = connectWifi(this, host, BuildConfig.SPIKE_TOKEN)
+            val active =
+                if (profile == VideoProfile.WIFI) {
+                    connectWifi(this, host, BuildConfig.SPIKE_TOKEN)
+                } else {
+                    connectBluetooth(this, Endpoints.VIDEO_UUID, BuildConfig.SPIKE_TOKEN)
+                }
             connection = active
             val counter = meter
             val next = AvcDecoder(target, profile.side) { counter.onFrame(SystemClock.elapsedRealtime()) }
