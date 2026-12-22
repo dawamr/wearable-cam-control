@@ -75,6 +75,8 @@ sealed interface WatchUiState {
         val problem: LinkProblem = LinkProblem.LINK_LOST,
         /** Sambungan putus saat menunggu hasil jepretan: foto bisa jadi terambil, bisa tidak. */
         val shotUnconfirmed: Boolean = false,
+        /** Jam sedang mencoba sendiri. */
+        val retrying: Boolean = false,
     ) : WatchUiState
 }
 
@@ -101,6 +103,13 @@ sealed interface WatchAction {
 
     /** HP juga sudah setuju dan kunci tersimpan. */
     data object Paired : WatchAction
+
+    /** Aplikasi ditinggalkan; sambungan ditutup sampai dibuka lagi. */
+    data object Suspended : WatchAction
+
+    data class Retrying(
+        val active: Boolean,
+    ) : WatchAction
 
     /** Tidak ada HP terpasang dan tidak ada yang menawarkan kode. */
     data object NotPaired : WatchAction

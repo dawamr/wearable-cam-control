@@ -53,6 +53,7 @@ internal fun reduceDisconnected(
         WatchAction.Reconnect -> WatchUiState.Connecting(state.last.transport, state.last)
         is WatchAction.Connected -> WatchUiState.Ready(action.view ?: state.last)
         is WatchAction.LinkEnded -> state.copy(problem = action.problem)
+        is WatchAction.Retrying -> state.copy(retrying = action.active)
         else -> state
     }
 
@@ -62,3 +63,15 @@ internal fun reduceUnpaired(action: WatchAction): WatchUiState =
         is WatchAction.Connected -> WatchUiState.Ready(action.view ?: defaultViewfinder)
         else -> WatchUiState.Unpaired
     }
+
+/** Keadaan saat aplikasi ditinggalkan: apa pun layarnya, kembali nanti berarti menyambung. */
+internal fun suspended(state: WatchUiState): WatchUiState {
+    val last =
+        when (state) {
+            is WatchUiState.Ready -> state.view.copy(countdown = null, recordingSeconds = null, shot = null)
+            is WatchUiState.Disconnected -> state.last
+            is WatchUiState.Connecting -> return state
+            WatchUiState.Unpaired, is WatchUiState.Pairing -> blankViewfinder
+        }
+    return WatchUiState.Connecting(last.transport, last)
+}

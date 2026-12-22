@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,15 +92,14 @@ class WatchViewModel : ViewModel() {
 class MainActivity : ComponentActivity() {
     private var real: RealWatchSource? = null
     private val bluetooth =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { real?.connect() }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { real?.resume() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val model = ViewModelProvider(this)[WatchViewModel::class.java]
         val scene = intent.getStringExtra("scene").takeIf { BuildConfig.DEBUG }
         real = model.source(scene, this) as? RealWatchSource
-        connectWithPermission()
+        if (real != null && !permitted()) bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
         setContent {
             MaterialTheme {
                 var picking by remember { mutableStateOf(false) }
@@ -107,6 +107,15 @@ class MainActivity : ComponentActivity() {
                 val source = remember(generation) { model.source(scene, this@MainActivity) }
                 val state by source.state.collectAsStateWithLifecycle()
                 val live = source as? RealWatchSource
+                // Layar ditahan menyala hanya selama preview tampil.
+                val previewing = state is WatchUiState.Ready
+                LaunchedEffect(previewing) {
+                    if (previewing) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
                 Box(Modifier.fillMaxSize().background(FoldColors.Black)) {
                     if (picking) {
                         ScenePicker {
@@ -117,7 +126,9 @@ class MainActivity : ComponentActivity() {
                     } else {
                         val act = { action: WatchAction ->
                             source.dispatch(action)
-                            if (action == WatchAction.Reconnect) connectWithPermission()
+                            if (action == WatchAction.Reconnect && !permitted()) {
+                                bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                            }
                         }
                         WatchScreen(state, act, ::finish, { picking = BuildConfig.DEBUG }) {
                             if (live == null) PreviewSlot() else LivePreview(live::setSurface)
@@ -128,17 +139,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Tanpa izin Bluetooth sambungan gagal, jadi minta dulu; hasilnya memanggil connect. */
-    private fun connectWithPermission() {
-        val source = real ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) {
-            bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
-        } else {
-            source.connect()
-        }
+    // Jam hanya mencoba selama aplikasinya terlihat.
+    override fun onStart() {
+        super.onStart()
+        if (permitted()) real?.resume()
     }
+
+    override fun onStop() {
+        real?.pause()
+        super.onStop()
+    }
+
+    private fun permitted() =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 }
 
 @Composable
@@ -155,7 +169,8 @@ private fun WatchScreen(
             if ((state as? WatchUiState.Ready)?.view?.ambient != true) preview()
             when (state) {
                 is WatchUiState.Ready -> ViewfinderScreen(state.view, act, onOpenScenes)
-                is WatchUiState.Disconnected -> DisconnectedScreen(state.problem, state.shotUnconfirmed) { act(WatchAction.Reconnect) }
+                is WatchUiState.Disconnected ->
+                    DisconnectedScreen(state.problem, state.shotUnconfirmed, state.retrying) { act(WatchAction.Reconnect) }
                 else -> Unit
             }
         }

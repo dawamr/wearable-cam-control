@@ -2,7 +2,6 @@ package dev.foldcam.remote.wear.session
 
 import android.view.Surface
 import dev.foldcam.remote.protocol.ControlMessage
-import dev.foldcam.remote.transport.VersionException
 import dev.foldcam.remote.wear.ui.state.FailReason
 import dev.foldcam.remote.wear.ui.state.LinkProblem
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
@@ -13,7 +12,6 @@ import dev.foldcam.remote.wear.ui.state.blankViewfinder
 import dev.foldcam.remote.wear.ui.state.reduce
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,13 +20,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.IOException
 
 private const val FEEDBACK_MS = 1_500L
-
-/** HP mengirim status tiap 10 s; diam lebih lama dari ini berarti sambungan mati. */
-private const val SILENCE_MS = 25_000L
 
 /**
  * Keadaan jam yang berasal dari sambungan sungguhan. [scope] harus satu thread (main);
@@ -36,17 +29,19 @@ private const val SILENCE_MS = 25_000L
  */
 class RealWatchSource(
     private val scope: CoroutineScope,
-    private val open: (lookForPairing: Boolean) -> WatchOpened,
+    open: (lookForPairing: Boolean) -> WatchOpened,
     private val io: CoroutineDispatcher,
     newId: () -> String,
 ) : WatchSource {
     private val current =
         MutableStateFlow<WatchUiState>(WatchUiState.Connecting(blankViewfinder.transport, blankViewfinder))
     override val state: StateFlow<WatchUiState> = current
-    private var link: WatchLink? = null
+    private var live: Live? = null
     private var surface: Surface? = null
-    private var opening = false
     private val pairing = PairingStep(scope, io)
+    private val opener = Opener(scope, io, open, ::settle)
+    private val retry =
+        Retry(scope, { opener.attempt(lookForPairing = false) }) { apply(WatchAction.Retrying(it)) }
     private val shots =
         ShotSender(scope, io, newId) { shot, failure -> apply(WatchAction.ShotResult(shot, failure)) }
 
@@ -55,8 +50,8 @@ class RealWatchSource(
             current.map { (it as? WatchUiState.Ready)?.view?.shot }.distinctUntilChanged().collectLatest { shot ->
                 when (shot) {
                     is ShotFeedback.Pending ->
-                        link?.let { target ->
-                            shots.send(target, shot.id) { scope.launch { events(target).lost() } }
+                        live?.let { target ->
+                            shots.send(target.link, shot.id) { scope.launch { ended(target, LinkProblem.LINK_LOST) } }
                         }
                     null -> Unit
                     else -> {
@@ -68,20 +63,35 @@ class RealWatchSource(
         }
     }
 
-    /** Membuka sambungan bila sedang menunggu satu. Aman dipanggil berulang. */
-    fun connect() {
-        if (current.value is WatchUiState.Connecting) attempt(lookForPairing = true)
+    /** Aplikasi terlihat lagi (atau baru dibuka): langsung mencoba. Aman dipanggil berulang. */
+    fun resume() {
+        if (live != null || pairing.active) return
+        retry.reset()
+        apply(WatchAction.Reconnect)
+        opener.attempt(lookForPairing = true)
+    }
+
+    /** Aplikasi ditinggalkan: tutup sambungan supaya HP berhenti meng-encode, dan jangan mencoba. */
+    fun pause() {
+        opener.abandon()
+        retry.reset()
+        pairing.cancel()
+        close()
+        apply(WatchAction.Suspended)
     }
 
     override fun dispatch(action: WatchAction) {
         apply(action)
         when (action) {
-            WatchAction.Reconnect -> attempt(lookForPairing = true)
+            WatchAction.Reconnect -> {
+                retry.reset()
+                opener.attempt(lookForPairing = true)
+            }
             WatchAction.ConfirmPairing ->
                 pairing.confirm { stored ->
                     if (stored) {
                         apply(WatchAction.Paired)
-                        attempt(lookForPairing = false)
+                        opener.attempt(lookForPairing = false)
                     } else {
                         apply(WatchAction.LinkLost)
                     }
@@ -93,39 +103,13 @@ class RealWatchSource(
 
     fun setSurface(surface: Surface?) {
         this.surface = surface
-        link?.setSurface(surface)
+        live?.link?.setSurface(surface)
     }
 
     fun close() {
         shots.drop()
-        link?.close()
-        link = null
-    }
-
-    private fun attempt(lookForPairing: Boolean) {
-        if (opening || pairing.active || link != null) return
-        opening = true
-        scope.launch {
-            var opened: WatchOpened? = null
-            var outdated = false
-            try {
-                withContext(io) {
-                    try {
-                        opened = open(lookForPairing)
-                    } catch (_: VersionException) {
-                        outdated = true
-                    } catch (_: IOException) {
-                        // HP tidak bisa dihubungi.
-                    } catch (_: SecurityException) {
-                        // Izin Bluetooth belum diberikan.
-                    }
-                }
-                settle(opened, outdated)
-            } finally {
-                opening = false
-                (opened as? WatchOpened.Link)?.link?.let { if (it !== link) it.close() }
-            }
-        }
+        live?.close()
+        live = null
     }
 
     private fun settle(
@@ -133,75 +117,78 @@ class RealWatchSource(
         outdated: Boolean,
     ) {
         when (opened) {
-            is WatchOpened.Link -> attach(opened.link)
+            is WatchOpened.Link -> {
+                retry.reset()
+                attach(opened.link)
+            }
             is WatchOpened.Offer -> {
+                retry.reset()
                 pairing.show(opened)
                 apply(WatchAction.PairingOffered(opened.code))
             }
-            WatchOpened.NotPaired -> apply(WatchAction.NotPaired)
+            WatchOpened.NotPaired -> {
+                apply(WatchAction.NotPaired)
+                retry.again()
+            }
             null ->
-                apply(if (outdated) WatchAction.LinkEnded(LinkProblem.UPDATE_NEEDED) else WatchAction.LinkLost)
-        }
-    }
-
-    private fun attach(next: WatchLink) {
-        link = next
-        apply(WatchAction.Connected(blankViewfinder.copy(transport = next.transport)))
-        next.setSurface(surface)
-        next.start(events(next))
-    }
-
-    private fun events(source: WatchLink) =
-        object : WatchLink.Events {
-            /** Kabar dari sambungan lama diabaikan. */
-            private fun onMain(block: () -> Unit) {
-                scope.launch { if (link === source) block() }
-            }
-
-            private var silence: Job? = null
-
-            init {
-                heard()
-            }
-
-            private fun heard() {
-                silence?.cancel()
-                silence =
-                    scope.launch {
-                        delay(SILENCE_MS)
-                        lost()
-                    }
-            }
-
-            override fun message(message: ControlMessage) =
-                onMain {
-                    heard()
-                    receive(message)
-                }
-
-            override fun fps(value: Int) = onMain { apply(WatchAction.Stats(fps = value)) }
-
-            override fun lost() =
-                onMain {
-                    close()
+                if (outdated) {
+                    retry.reset()
+                    apply(WatchAction.LinkEnded(LinkProblem.UPDATE_NEEDED))
+                } else {
                     apply(WatchAction.LinkLost)
+                    retry.again()
                 }
         }
+    }
 
-    private fun receive(message: ControlMessage) {
+    private fun attach(link: WatchLink) {
+        val next = Live(link, scope, io) { ended(it, LinkProblem.LINK_LOST) }
+        live = next
+        apply(WatchAction.Connected(blankViewfinder.copy(transport = link.transport)))
+        link.setSurface(surface)
+        link.start(Listener(next))
+    }
+
+    private fun ended(
+        source: Live,
+        problem: LinkProblem,
+    ) {
+        if (live !== source) return
+        close()
+        apply(if (problem == LinkProblem.LINK_LOST) WatchAction.LinkLost else WatchAction.LinkEnded(problem))
+        retry.again(sessionEnded = problem == LinkProblem.SESSION_ENDED)
+    }
+
+    private fun receive(
+        source: Live,
+        message: ControlMessage,
+    ) {
+        source.heard()
         when (message) {
             is ControlMessage.Status -> apply(WatchAction.Stats(phoneBattery = message.batteryPercent))
             is ControlMessage.ShotOk -> shots.result(message.id, null)
             is ControlMessage.ShotFailed -> shots.result(message.id, message.reason.toFailReason())
-            ControlMessage.Bye -> {
-                close()
-                apply(WatchAction.LinkEnded(LinkProblem.SESSION_ENDED))
-            }
+            ControlMessage.Bye -> ended(source, LinkProblem.SESSION_ENDED)
             else -> Unit
         }
     }
 
     private fun apply(action: WatchAction) = current.update { reduce(it, action) }
+
+    private inner class Listener(
+        private val source: Live,
+    ) : WatchLink.Events {
+        /** Kabar dari sambungan lama diabaikan. */
+        private fun onMain(block: () -> Unit) {
+            scope.launch { if (live === source) block() }
+        }
+
+        override fun message(message: ControlMessage) = onMain { receive(source, message) }
+
+        override fun fps(value: Int) = onMain { apply(WatchAction.Stats(fps = value)) }
+
+        override fun lost() = onMain { ended(source, LinkProblem.LINK_LOST) }
+    }
 }
 
 private fun String.toFailReason() =

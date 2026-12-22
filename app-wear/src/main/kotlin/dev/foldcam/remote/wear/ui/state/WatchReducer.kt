@@ -7,12 +7,16 @@ fun reduce(
     state: WatchUiState,
     action: WatchAction,
 ): WatchUiState =
-    when (state) {
-        is WatchUiState.Ready -> reduceReady(state, action)
-        is WatchUiState.Pairing -> reducePairing(state, action)
-        is WatchUiState.Connecting -> reduceConnecting(state, action)
-        is WatchUiState.Disconnected -> reduceDisconnected(state, action)
-        WatchUiState.Unpaired -> reduceUnpaired(action)
+    if (action == WatchAction.Suspended) {
+        suspended(state)
+    } else {
+        when (state) {
+            is WatchUiState.Ready -> reduceReady(state, action)
+            is WatchUiState.Pairing -> reducePairing(state, action)
+            is WatchUiState.Connecting -> reduceConnecting(state, action)
+            is WatchUiState.Disconnected -> reduceDisconnected(state, action)
+            WatchUiState.Unpaired -> reduceUnpaired(action)
+        }
     }
 
 val defaultViewfinder =

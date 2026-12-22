@@ -137,6 +137,7 @@ private fun LinkProblem.message() =
 fun DisconnectedScreen(
     problem: LinkProblem,
     shotUnconfirmed: Boolean,
+    retrying: Boolean,
     onReconnect: () -> Unit,
 ) {
     val host = LocalView.current
@@ -151,6 +152,7 @@ fun DisconnectedScreen(
         Title(stringResource(R.string.disconnected_title))
         Body(stringResource(problem.message()))
         if (shotUnconfirmed) Body(stringResource(R.string.shot_unconfirmed))
+        if (retrying) Body(stringResource(R.string.retrying))
         ActionButton(stringResource(R.string.reconnect), true, onReconnect)
     }
 }

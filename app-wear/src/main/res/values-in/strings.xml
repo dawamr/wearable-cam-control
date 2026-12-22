@@ -30,6 +30,7 @@
     <string name="disconnected_failed">Mulai sesi di HP</string>
     <string name="disconnected_ended">Sesi diakhiri di HP</string>
     <string name="disconnected_update">Perbarui FoldCam di HP dan jam</string>
+    <string name="retrying">Mencoba lagi…</string>
     <string name="reconnect">Hubungkan lagi</string>
     <string name="fail_press">Shutter gagal</string>
     <string name="shot_unconfirmed">Foto belum tentu terambil</string>

@@ -18,6 +18,7 @@ val watchScenes: Map<String, WatchUiState> =
         "pairing-waiting" to WatchUiState.Pairing(SAMPLE_CODE, waiting = true),
         "connecting" to WatchUiState.Connecting(TransportKind.BLUETOOTH),
         "disconnected" to WatchUiState.Disconnected(defaultViewfinder),
+        "reconnecting" to WatchUiState.Disconnected(defaultViewfinder, retrying = true),
         "session-ended" to WatchUiState.Disconnected(defaultViewfinder, LinkProblem.SESSION_ENDED),
         "update" to WatchUiState.Disconnected(defaultViewfinder, LinkProblem.UPDATE_NEEDED),
     )

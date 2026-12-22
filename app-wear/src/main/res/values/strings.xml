@@ -30,6 +30,7 @@
     <string name="disconnected_failed">Start a session on the phone</string>
     <string name="disconnected_ended">Session ended on the phone</string>
     <string name="disconnected_update">Update FoldCam on phone and watch</string>
+    <string name="retrying">Trying again…</string>
     <string name="reconnect">Reconnect</string>
     <string name="fail_press">Shutter failed</string>
     <string name="shot_unconfirmed">Photo may not have been taken</string>

@@ -10,8 +10,10 @@ import dev.foldcam.remote.wear.ui.state.LinkProblem
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
 import dev.foldcam.remote.wear.ui.state.WatchAction
 import dev.foldcam.remote.wear.ui.state.WatchUiState
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -29,6 +31,7 @@ class RealWatchSourceTest {
     ) : WatchLink {
         lateinit var events: WatchLink.Events
         val sent = mutableListOf<ControlMessage>()
+        val commands get() = sent.filterNot { it is ControlMessage.Ping }
         var closed = false
 
         override fun start(events: WatchLink.Events) {
@@ -56,16 +59,20 @@ class RealWatchSourceTest {
     private val opens = mutableListOf<Boolean>()
     private val phone = PhoneId("AA:BB", "Meizu", "w1", ByteArray(32))
 
-    private fun TestScope.source(): RealWatchSource {
+    /** Waktu virtual tiap kali membuka. */
+    private val openedAt = mutableListOf<Long>()
+
+    private fun TestScope.source(io: CoroutineDispatcher? = null): RealWatchSource {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         var id = 0
         val open = { lookForPairing: Boolean ->
             opens += lookForPairing
+            openedAt += testScheduler.currentTime
             if (!reachable) throw IOException("HP tidak menyala")
             answer?.invoke() ?: WatchOpened.Link(FakeLink(TransportKind.WIFI).also { links += it }, phone)
         }
         val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
-        return RealWatchSource(scope, open, dispatcher) { "id${id++}" }.also { it.connect() }
+        return RealWatchSource(scope, open, io ?: dispatcher) { "id${id++}" }.also { it.resume() }
     }
 
     private val RealWatchSource.view get() = (state.value as WatchUiState.Ready).view
@@ -104,7 +111,7 @@ class RealWatchSourceTest {
 
             source.shoot()
             source.shoot()
-            assertEquals(listOf(ControlMessage.Shutter("id0")), links.single().sent)
+            assertEquals(listOf(ControlMessage.Shutter("id0")), links.single().commands)
 
             links.single().events.message(ControlMessage.ShotOk("id0"))
             assertEquals(ShotFeedback.Taken(1), source.view.shot)
@@ -137,10 +144,10 @@ class RealWatchSourceTest {
             links.single().events.lost()
             assertTrue((source.state.value as WatchUiState.Disconnected).shotUnconfirmed)
             source.dispatch(WatchAction.Reconnect)
-            advanceTimeBy(5_000)
+            advanceTimeBy(4_000)
 
-            assertEquals(listOf(ControlMessage.Shutter("id0")), links.first().sent)
-            assertTrue(links.last().sent.isEmpty())
+            assertEquals(listOf(ControlMessage.Shutter("id0")), links.first().commands)
+            assertTrue(links.last().commands.isEmpty())
             assertEquals(null, source.view.shot)
         }
 
@@ -173,21 +180,168 @@ class RealWatchSourceTest {
             assertEquals(before, source.view)
         }
 
-    // HP mengirim status tiap 10 s; sambungan yang mati diam-diam tidak pernah memberi tahu.
+    private val RealWatchSource.lost get() = state.value as WatchUiState.Disconnected
+
+    /** Majukan waktu sambil HP tetap terdengar. */
+    private fun TestScope.alive(millis: Long) {
+        repeat((millis / 1_500).toInt()) {
+            advanceTimeBy(1_500)
+            links.last().events.message(ControlMessage.Ping(0))
+        }
+    }
+
     @Test
-    fun silentLinkIsDropped() =
+    fun pingsEveryOneAndAHalfSeconds() =
+        runTest {
+            source()
+
+            alive(6_000)
+            runCurrent()
+
+            assertEquals(
+                4,
+                links
+                    .single()
+                    .sent
+                    .filterIsInstance<ControlMessage.Ping>()
+                    .size,
+            )
+        }
+
+    @Test
+    fun silenceOfFourAndAHalfSecondsIsALostLink() =
         runTest {
             val source = source()
-            repeat(4) {
-                advanceTimeBy(10_000)
-                links.single().events.message(ControlMessage.Status(50))
-            }
+            alive(12_000)
             assertTrue(source.state.value is WatchUiState.Ready)
 
-            advanceTimeBy(25_100)
+            advanceTimeBy(4_499)
+            assertTrue(source.state.value is WatchUiState.Ready)
+            advanceTimeBy(2)
 
-            assertEquals(LinkProblem.LINK_LOST, (source.state.value as WatchUiState.Disconnected).problem)
+            assertEquals(LinkProblem.LINK_LOST, source.lost.problem)
+            assertTrue(source.lost.retrying)
             assertTrue(links.single().closed)
+        }
+
+    @Test
+    fun retriesAfter1247Then5Seconds() =
+        runTest {
+            reachable = false
+            source()
+
+            advanceTimeBy(22_100)
+
+            assertEquals(listOf(0L, 1_000, 3_000, 7_000, 12_000, 17_000, 22_000), openedAt)
+            assertEquals("hanya pembukaan pertama yang mencari pairing", listOf(true) + List(6) { false }, opens)
+        }
+
+    @Test
+    fun stopsRetryingAfterTwoMinutes() =
+        runTest {
+            reachable = false
+            val source = source()
+            assertTrue(source.lost.retrying)
+
+            advanceTimeBy(121_000)
+            val tried = opens.size
+            advanceTimeBy(60_000)
+
+            assertEquals(tried, opens.size)
+            assertEquals(false, source.lost.retrying)
+
+            source.dispatch(WatchAction.Reconnect)
+            advanceTimeBy(1_001)
+            assertEquals("tombol membuka jendela baru", tried + 2, opens.size)
+            assertTrue(source.lost.retrying)
+        }
+
+    @Test
+    fun anEndedSessionIsRetriedEveryFiveSeconds() =
+        runTest {
+            val source = source()
+            links.single().events.message(ControlMessage.Bye)
+            reachable = false
+
+            advanceTimeBy(15_100)
+
+            assertEquals(listOf(0L, 5_000, 10_000, 15_000), openedAt)
+            assertEquals(LinkProblem.SESSION_ENDED, source.lost.problem)
+        }
+
+    @Test
+    fun tappingReconnectWhileOpeningOpensOnce() =
+        runTest {
+            val source = source(StandardTestDispatcher(testScheduler))
+
+            repeat(3) { source.dispatch(WatchAction.Reconnect) }
+            runCurrent()
+
+            assertEquals(1, opens.size)
+            assertEquals(1, links.size)
+        }
+
+    @Test
+    fun pauseClosesAndStopsRetrying() =
+        runTest {
+            val source = source()
+
+            source.pause()
+            advanceTimeBy(60_000)
+
+            assertTrue(links.single().closed)
+            assertEquals(1, opens.size)
+            assertTrue(source.state.value is WatchUiState.Connecting)
+
+            reachable = false
+            source.resume()
+            advanceTimeBy(1_100)
+            source.pause()
+            val tried = opens.size
+            advanceTimeBy(60_000)
+            assertEquals(tried, opens.size)
+        }
+
+    @Test
+    fun resumeConnectsAgain() =
+        runTest {
+            val source = source()
+            source.pause()
+
+            source.resume()
+            source.resume()
+
+            assertEquals(2, links.size)
+            assertTrue(source.state.value is WatchUiState.Ready)
+            assertEquals(true, opens.last())
+        }
+
+    @Test
+    fun aLinkOpenedForAPausedScreenIsClosedAndResumeTriesAfresh() =
+        runTest {
+            val source = source(StandardTestDispatcher(testScheduler))
+
+            source.pause()
+            source.resume()
+            runCurrent()
+
+            assertEquals(2, links.size)
+            assertEquals(listOf(true, false), links.map { it.closed })
+            assertTrue(source.state.value is WatchUiState.Ready)
+        }
+
+    @Test
+    fun pendingShotIsNotResentByARetry() =
+        runTest {
+            val source = source()
+            source.shoot()
+
+            advanceTimeBy(4_600)
+            advanceTimeBy(1_100)
+
+            assertEquals(2, links.size)
+            assertEquals(listOf(ControlMessage.Shutter("id0")), links.first().commands)
+            assertTrue(links.last().commands.isEmpty())
         }
 
     private fun offer(
