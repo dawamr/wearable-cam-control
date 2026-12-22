@@ -13,6 +13,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -20,6 +21,8 @@ private val KEY = ByteArray(32) { 5 }
 private val QUIET = Heartbeat(intervalMs = 60_000, deadMs = 180_000)
 private val FAST = Heartbeat(intervalMs = 20, deadMs = 200, cameraMs = 20)
 private val CLOSED = ControlMessage.Camera(open = false)
+private val OPEN = ControlMessage.Camera(open = true)
+private val OFF = ControlMessage.Camera(open = false, serviceOff = true)
 
 class ControlServerTest {
     private var presses = 0
@@ -114,6 +117,82 @@ class ControlServerTest {
         listOf(serving, listening).forEach { it.join(2_000) }
 
         assertEquals(listOf(CLOSED, photo), heard.filterIsInstance<ControlMessage.Camera>())
+    }
+
+    /** Semua pesan Camera yang didengar jam; bacaan terakhir diulang terus. */
+    private fun cameraHeard(vararg reads: ControlMessage.Camera): List<ControlMessage.Camera> {
+        val count = AtomicInteger()
+        return listen(camera = { reads[minOf(count.getAndIncrement(), reads.lastIndex)] }) {
+            while (count.get() < reads.size + 6) Thread.sleep(10)
+        }
+    }
+
+    private fun listen(
+        camera: () -> ControlMessage.Camera,
+        run: (ControlMessage.Command) -> String? = { null },
+        during: (Connection) -> Unit,
+    ): List<ControlMessage.Camera> {
+        val (watchEnd, phoneEnd) = pipedPair()
+        val serving = thread { server(Heartbeat(60_000, 180_000, 20), camera = camera, run = run).serve(phoneEnd, KEY) }
+        val heard = CopyOnWriteArrayList<ControlMessage>()
+        val listening = thread { runCatching { while (true) heard += watchEnd.hear() ?: break } }
+
+        during(watchEnd)
+        watchEnd.close()
+        listOf(serving, listening).forEach { it.join(2_000) }
+
+        return heard.filterIsInstance<ControlMessage.Camera>()
+    }
+
+    @Test(timeout = 5_000)
+    fun oneClosedReadIsNotReported() {
+        assertEquals(listOf(OPEN), cameraHeard(OPEN, OPEN, CLOSED, OPEN))
+    }
+
+    @Test(timeout = 5_000)
+    fun twoClosedReadsAreReported() {
+        assertEquals(listOf(OPEN, CLOSED), cameraHeard(OPEN, OPEN, CLOSED))
+    }
+
+    @Test(timeout = 5_000)
+    fun aSwitchedOffServiceIsReportedAtOnce() {
+        assertEquals(listOf(OPEN, OFF, OPEN), cameraHeard(OPEN, OFF, OPEN))
+    }
+
+    @Test(timeout = 5_000)
+    fun theCameraIsSentAgainAfterACommand() {
+        val reads = AtomicInteger()
+
+        val heard =
+            listen(camera = { OPEN.also { reads.incrementAndGet() } }) { watchEnd ->
+                watchEnd.say(ControlMessage.Shutter("a"))
+                while (reads.get() < 10) Thread.sleep(10)
+            }
+
+        assertEquals(listOf(OPEN, OPEN), heard)
+    }
+
+    @Test(timeout = 5_000)
+    fun aClosedReadAfterACommandStillNeedsASecond() {
+        val ran = AtomicBoolean()
+        val closedOnce = AtomicBoolean()
+        val reads = AtomicInteger()
+
+        val heard =
+            listen(
+                camera = {
+                    reads.incrementAndGet()
+                    if (ran.get() && closedOnce.compareAndSet(false, true)) CLOSED else OPEN
+                },
+                run = { null.also { ran.set(true) } },
+            ) { watchEnd ->
+                watchEnd.say(ControlMessage.Shutter("a"))
+                while (!closedOnce.get()) Thread.sleep(10)
+                val after = reads.get()
+                while (reads.get() < after + 6) Thread.sleep(10)
+            }
+
+        assertEquals(listOf(OPEN, OPEN), heard)
     }
 
     @Test(timeout = 5_000)

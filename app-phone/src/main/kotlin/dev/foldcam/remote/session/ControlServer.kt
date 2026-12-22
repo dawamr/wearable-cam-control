@@ -9,6 +9,7 @@ import dev.foldcam.remote.transport.ControlClient
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -61,6 +62,8 @@ class ControlServer(
             client.readLoop { message ->
                 pulse.busy = true
                 reply(message)?.let(client::send)
+                // Jam menunggu keadaan sesudah perintahnya, sekalipun sama dengan yang terakhir dikirim.
+                if (message is ControlMessage.Command) watcher.resend()
                 pulse.heard()
                 pulse.busy = false
             }
@@ -103,9 +106,19 @@ class ControlServer(
         private val client: ControlClient,
         private var sent: ControlMessage.Camera,
     ) : Thread("foldcam-camera") {
+        private val asked = AtomicBoolean()
+
+        /** Permintaan yang belum terjawab: bacaan yang masih ditahan tidak menghabiskannya. */
+        private var resendDue = false
+
+        private var closedReads = 0
+
         init {
             isDaemon = true
         }
+
+        /** Bacaan berikutnya yang layak kirim dikirim, sekalipun tidak berubah. */
+        fun resend() = asked.set(true)
 
         fun stopReading() {
             interrupt()
@@ -116,16 +129,26 @@ class ControlServer(
             try {
                 while (!isInterrupted) {
                     sleep(heartbeat.cameraMs)
-                    val now = phone.camera()
-                    if (now != sent) {
-                        client.send(now)
-                        sent = now
-                    }
+                    // Diambil sebelum membaca, supaya yang dikirim pasti dibaca sesudah perintahnya.
+                    if (asked.getAndSet(false)) resendDue = true
+                    report(phone.camera())
                 }
             } catch (_: InterruptedException) {
                 // Sambungan selesai.
             } catch (_: IOException) {
                 // Jam menutup sambungan; pembaca yang membereskannya.
+            }
+        }
+
+        private fun report(now: ControlMessage.Camera) {
+            val closed = !now.open && !now.serviceOff
+            closedReads = if (closed) closedReads + 1 else 0
+            // Satu bacaan gagal belum berarti kameranya tertutup: tunggu bacaan kedua.
+            val unproven = closed && sent.open && closedReads < 2
+            if (!unproven && (resendDue || now != sent)) {
+                client.send(now)
+                sent = now
+                resendDue = false
             }
         }
     }
