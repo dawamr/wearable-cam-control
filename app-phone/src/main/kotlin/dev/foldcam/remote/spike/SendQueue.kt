@@ -3,6 +3,7 @@ package dev.foldcam.remote.spike
 import dev.foldcam.remote.protocol.FrameCodec
 import dev.foldcam.remote.protocol.FrameHeader
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicInteger
 
 /** [data] berasal dari pool dan bisa lebih panjang dari header.payloadLength. */
 class QueuedFrame(
@@ -23,6 +24,10 @@ class SendQueue(
     private val pool = ArrayDeque<ByteArray>()
     private var sequence = 0
     private var waitingForKeyframe = true
+
+    // Diagnostik M0.
+    val offered = AtomicInteger()
+    val rejected = AtomicInteger()
 
     val isBackedUp: Boolean
         get() = synchronized(lock) { frames.isNotEmpty() }
@@ -61,6 +66,8 @@ class SendQueue(
                     }
                 }
             }
+        offered.incrementAndGet()
+        if (!accepted) rejected.incrementAndGet()
         if (requestKeyframe) onNeedKeyframe()
         return accepted
     }

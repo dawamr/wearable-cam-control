@@ -13,6 +13,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Menerima frame layar lewat [surface], menggambar area persegi ke [target] (input encoder).
@@ -28,6 +29,11 @@ class GlCropper(
 ) {
     lateinit var surface: Surface
         private set
+
+    // Diagnostik M0: dibaca thread lain sekali per detik.
+    val received = AtomicInteger()
+    val drawn = AtomicInteger()
+    val skippedBackedUp = AtomicInteger()
 
     private val thread = HandlerThread("foldcam-gl").apply { start() }
     private val handler = Handler(thread.looper)
@@ -142,7 +148,13 @@ class GlCropper(
     private fun draw() {
         texture.updateTexImage()
         val timestampNs = texture.timestamp
-        if (isBackedUp() || !pacer.shouldRender(timestampNs)) return
+        received.incrementAndGet()
+        if (isBackedUp()) {
+            skippedBackedUp.incrementAndGet()
+            return
+        }
+        if (!pacer.shouldRender(timestampNs)) return
+        drawn.incrementAndGet()
         texture.getTransformMatrix(matrix)
 
         GLES20.glViewport(0, 0, outputSide, outputSide)

@@ -37,6 +37,11 @@ class ShutterService : AccessibilityService() {
                 return@post
             }
             val shutter = findShutter(root)
+            Log.i(
+                TAG,
+                "tekan: jendela=${root.className} node=${nodes(root).count()} " +
+                    "clickable=${nodes(root).count { it.isClickable }} shutter=${shutter != null}",
+            )
             if (shutter != null) {
                 Log.i(TAG, "Shutter lewat node ${shutter.viewIdResourceName}")
                 onResult(if (shutter.performAction(AccessibilityNodeInfo.ACTION_CLICK)) null else "click_failed")

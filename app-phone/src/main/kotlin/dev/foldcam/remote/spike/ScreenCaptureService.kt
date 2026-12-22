@@ -36,6 +36,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /** Memegang MediaProjection selama sesi; satu sink video aktif pada satu waktu. */
@@ -47,6 +48,7 @@ class ScreenCaptureService : Service() {
         val onClosed: () -> Unit,
     ) {
         lateinit var sender: Thread
+        val written = AtomicInteger()
     }
 
     private val lock = Any()
@@ -106,8 +108,26 @@ class ScreenCaptureService : Service() {
             next.sender = thread(name = "foldcam-sender", start = false) { send(queue, next) }
             pipeline = next
             next.sender.start()
+            logPipeline(next, queue)
             display.surface = cropper.surface
             Log.i(TAG, "Sink terpasang: $profile, layar ${width}x$height")
+        }
+    }
+
+    /** Diagnostik M0: satu baris per detik selama sink ini aktif, untuk melihat di mana frame berhenti. */
+    private fun logPipeline(
+        target: Pipeline,
+        queue: SendQueue,
+    ) = thread(name = "foldcam-stats", isDaemon = true) {
+        while (synchronized(lock) { pipeline === target }) {
+            Thread.sleep(1_000)
+            val cropper = target.cropper
+            Log.i(
+                TAG,
+                "pipa layar=${cropper.received.getAndSet(0)} gambar=${cropper.drawn.getAndSet(0)} " +
+                    "tertahan=${cropper.skippedBackedUp.getAndSet(0)} encode=${queue.offered.getAndSet(0)} " +
+                    "dibuang=${queue.rejected.getAndSet(0)} kirim=${target.written.getAndSet(0)}",
+            )
         }
     }
 
@@ -119,6 +139,7 @@ class ScreenCaptureService : Service() {
             while (!Thread.currentThread().isInterrupted) {
                 val frame = queue.take()
                 FrameCodec.write(target.out, frame.header, frame.data)
+                target.written.incrementAndGet()
                 queue.recycle(frame)
             }
         } catch (_: InterruptedException) {

@@ -36,6 +36,7 @@ import dev.foldcam.remote.protocol.VideoProfile
 import dev.foldcam.remote.wear.BuildConfig
 import kotlinx.coroutines.delay
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class ViewfinderActivity : ComponentActivity() {
@@ -48,6 +49,7 @@ class ViewfinderActivity : ComponentActivity() {
     private var connection: Connection? = null
 
     private var meter = FpsMeter()
+    private val received = AtomicInteger()
     private var shot by mutableStateOf("")
     private var profile by mutableStateOf(VideoProfile.WIFI)
     private val shutter by lazy { ShutterLink(this, ::showShot) }
@@ -77,7 +79,7 @@ class ViewfinderActivity : ComponentActivity() {
                     delay(1000)
                     val now = SystemClock.elapsedRealtime()
                     stats = "${meter.currentFps(now)} fps · rata ${"%.1f".format(meter.averageFps(now))}"
-                    if (stream?.isAlive == true) Log.i("FoldCamSpike", stats)
+                    if (stream?.isAlive == true) Log.i("FoldCamSpike", "$stats · terima ${received.getAndSet(0)}")
                 }
             }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -195,6 +197,7 @@ class ViewfinderActivity : ComponentActivity() {
             val input = active.input.buffered(65_536)
             while (!Thread.currentThread().isInterrupted) {
                 val header = FrameCodec.read(input, buffer) ?: throw IOException("HP menutup sambungan")
+                received.incrementAndGet()
                 next.decode(buffer, header.payloadLength, header.captureTimestampUs)
             }
         } catch (_: InterruptedException) {
