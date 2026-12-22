@@ -3,11 +3,10 @@ package dev.foldcam.remote.transport
 import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.protocol.ControlCodec
 import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.protocol.LineSigner
+import dev.foldcam.remote.protocol.Side
 import java.io.Closeable
 import java.io.IOException
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 private const val WELCOME_TIMEOUT_MS = 5_000L
 
@@ -15,6 +14,8 @@ data class Link(
     val transport: TransportKind,
     val video: Connection,
     val control: ControlClient,
+    /** Alamat Wi-Fi yang diumumkan HP, juga saat jalurnya Bluetooth. */
+    val host: String? = null,
 ) : Closeable {
     override fun close() {
         video.close()
@@ -31,17 +32,25 @@ class LinkSelector(
     private val welcomeTimeoutMs: Long = WELCOME_TIMEOUT_MS,
 ) {
     /** Memblokir. Melempar IOException bila HP tidak bisa dihubungi. */
-    fun open(): Link {
-        val control = connectors.bluetoothControl()
+    fun open(phone: PhoneId): Link {
+        val secured = connectors.bluetoothControl(phone)
+        val control = secured.connection
+        val signer = LineSigner(secured.sessionKey, Side.WATCH)
         var opened = false
         try {
-            val host = readWelcome(control).host
-            val link = host?.let(::openWifi)
+            val host = readWelcome(control, signer).host
+            val link = host?.let { openWifi(phone, it) }
             if (link != null) {
                 // Pesan Bluetooth bisa membekukan preview Wi-Fi, jadi kanal ini tidak dipakai lagi.
                 control.close()
             }
-            val result = link ?: Link(TransportKind.BLUETOOTH, connectors.bluetoothVideo(), ControlClient(control))
+            val result =
+                link ?: Link(
+                    TransportKind.BLUETOOTH,
+                    connectors.bluetoothVideo(phone).connection,
+                    ControlClient(control, signer),
+                    host,
+                )
             opened = true
             return result
         } finally {
@@ -49,29 +58,27 @@ class LinkSelector(
         }
     }
 
-    private fun openWifi(host: String): Link? {
+    private fun openWifi(
+        phone: PhoneId,
+        host: String,
+    ): Link? {
         var video: Connection? = null
         return try {
-            video = connectors.tcpVideo(host)
-            Link(TransportKind.WIFI, video, ControlClient(connectors.tcpControl(host)))
+            video = connectors.tcpVideo(phone, host).connection
+            val control = connectors.tcpControl(phone, host)
+            val signer = LineSigner(control.sessionKey, Side.WATCH)
+            Link(TransportKind.WIFI, video, ControlClient(control.connection, signer), host)
         } catch (_: IOException) {
             video?.close()
             null
         }
     }
 
-    private fun readWelcome(control: Connection): ControlMessage.Welcome {
-        // Baca RFCOMM tidak punya batas waktu, jadi sambungan ditutup bila HP diam.
-        val answered = CountDownLatch(1)
-        thread(name = "foldcam-welcome", isDaemon = true) {
-            if (!answered.await(welcomeTimeoutMs, TimeUnit.MILLISECONDS)) control.close()
-        }
-        val message =
-            try {
-                ControlCodec.readLine(control.input)?.let(ControlCodec::decode)
-            } finally {
-                answered.countDown()
-            }
-        return message as? ControlMessage.Welcome ?: throw IOException("HP tidak membalas")
+    private fun readWelcome(
+        control: Connection,
+        signer: LineSigner,
+    ): ControlMessage.Welcome {
+        val line = control.withDeadline(welcomeTimeoutMs) { ControlCodec.readLine(control.input) }
+        return line?.let(signer::verify) as? ControlMessage.Welcome ?: throw IOException("HP tidak membalas")
     }
 }

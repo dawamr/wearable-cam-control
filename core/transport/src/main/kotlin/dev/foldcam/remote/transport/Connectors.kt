@@ -2,8 +2,6 @@ package dev.foldcam.remote.transport
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothClass
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -12,9 +10,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
-import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.protocol.Channel
 import dev.foldcam.remote.protocol.Endpoints
-import dev.foldcam.remote.protocol.PROTOCOL_VERSION
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -23,65 +20,80 @@ import java.util.concurrent.LinkedBlockingQueue
 
 private const val NETWORK_TIMEOUT_MS = 10_000
 private const val CONNECT_TIMEOUT_MS = 5_000
+private const val HANDSHAKE_TIMEOUT_MS = 5_000L
 private const val VIDEO_RECEIVE_BUFFER = 65_536
 
-/** Semua fungsi memblokir, dan koneksi yang dikembalikan sudah mengirim hello. */
+/** HP yang sudah dipasangkan: alamat Bluetooth, nama, id jam ini di HP itu, dan kunci pasangan. */
+class PhoneId(
+    val address: String,
+    val name: String,
+    val watchId: String,
+    val key: ByteArray,
+)
+
+/** Sambungan yang sudah lulus jabat tangan. */
+class Secured(
+    val connection: Connection,
+    val sessionKey: ByteArray,
+)
+
+/** Semua fungsi memblokir, dan koneksi yang dikembalikan sudah lulus jabat tangan. */
 interface Connectors {
-    fun bluetoothControl(): Connection
+    fun bluetoothControl(phone: PhoneId): Secured
 
-    fun bluetoothVideo(): Connection
+    fun bluetoothVideo(phone: PhoneId): Secured
 
-    fun tcpVideo(host: String): Connection
+    fun tcpVideo(
+        phone: PhoneId,
+        host: String,
+    ): Secured
 
-    fun tcpControl(host: String): Connection
+    fun tcpControl(
+        phone: PhoneId,
+        host: String,
+    ): Secured
 }
 
 /** Sisi jam: RFCOMM ke HP yang dipasangkan, TCP lewat jaringan Wi-Fi jam. */
 class AndroidConnectors(
     private val context: Context,
-    private val token: String,
 ) : Connectors {
-    // Video harus ke HP yang sama dengan yang menjawab kanal kontrol.
-    @Volatile
-    private var lastPhone: String? = null
+    override fun bluetoothControl(phone: PhoneId) = bluetooth(phone, Endpoints.CONTROL_UUID, Channel.CONTROL)
 
-    override fun bluetoothControl() = bluetooth(Endpoints.CONTROL_UUID)
+    override fun bluetoothVideo(phone: PhoneId) = bluetooth(phone, Endpoints.VIDEO_UUID, Channel.VIDEO)
 
-    override fun bluetoothVideo() = bluetooth(Endpoints.VIDEO_UUID)
+    override fun tcpVideo(
+        phone: PhoneId,
+        host: String,
+    ) = greeted(tcp(host, Endpoints.VIDEO_TCP_PORT, VIDEO_RECEIVE_BUFFER), phone, Channel.VIDEO)
 
-    override fun tcpVideo(host: String) = tcp(host, Endpoints.VIDEO_TCP_PORT, VIDEO_RECEIVE_BUFFER)
-
-    override fun tcpControl(host: String) = tcp(host, Endpoints.CONTROL_TCP_PORT, receiveBuffer = null)
+    override fun tcpControl(
+        phone: PhoneId,
+        host: String,
+    ) = greeted(tcp(host, Endpoints.CONTROL_TCP_PORT, receiveBuffer = null), phone, Channel.CONTROL)
 
     @SuppressLint("MissingPermission")
-    private fun bluetooth(uuid: UUID): Connection {
+    private fun bluetooth(
+        phone: PhoneId,
+        uuid: UUID,
+        channel: Channel,
+    ): Secured {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) {
             throw IOException("Izin Bluetooth belum diberikan")
         }
         val adapter = context.getSystemService(BluetoothManager::class.java).adapter
-        // Jam bisa dipasangkan dengan lebih dari satu HP; pakai yang menjawab layanan FoldCam.
-        val major = BluetoothClass.Device.Major.PHONE
-        val candidates =
-            adapter.bondedDevices
-                .filter {
-                    it.bluetoothClass?.majorDeviceClass in setOf(major, BluetoothClass.Device.Major.UNCATEGORIZED)
-                }.sortedWith(
-                    compareBy<BluetoothDevice> { it.address != lastPhone }
-                        .thenBy { it.bluetoothClass?.majorDeviceClass != major },
-                )
-        return firstReachable(candidates) { phone ->
-            val socket = phone.createRfcommSocketToServiceRecord(uuid)
-            try {
-                socket.connect()
-                greeted(Connection(socket.inputStream, socket.outputStream) { socket.close() })
-                    .also { lastPhone = phone.address }
-            } catch (e: IOException) {
-                socket.close()
-                throw e
-            }
+        val socket = adapter.getRemoteDevice(phone.address).createRfcommSocketToServiceRecord(uuid)
+        var connected = false
+        try {
+            socket.connect()
+            connected = true
+        } finally {
+            if (!connected) socket.close()
         }
+        val connection = Connection(socket.inputStream, socket.outputStream) { socket.close() }
+        return greeted(connection, phone, channel)
     }
 
     // Wear OS biasanya menyalurkan jaringan lewat HP (Bluetooth), jadi Wi-Fi diminta secara eksplisit.
@@ -119,7 +131,7 @@ class AndroidConnectors(
             opened.tcpNoDelay = true
             receiveBuffer?.let { opened.receiveBufferSize = it }
             opened.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-            val connection = greeted(Connection(opened.getInputStream(), opened.getOutputStream()) { release() })
+            val connection = Connection(opened.getInputStream(), opened.getOutputStream()) { release() }
             connected = true
             return connection
         } finally {
@@ -127,15 +139,22 @@ class AndroidConnectors(
         }
     }
 
-    /** Mengirim hello; koneksi ditutup bila gagal. */
-    private fun greeted(connection: Connection): Connection {
-        var sent = false
+    /** Jabat tangan sebagai jam; koneksi ditutup bila gagal. */
+    private fun greeted(
+        connection: Connection,
+        phone: PhoneId,
+        channel: Channel,
+    ): Secured {
+        var accepted = false
         try {
-            ControlClient(connection).send(ControlMessage.Hello(PROTOCOL_VERSION, token))
-            sent = true
-            return connection
+            val sessionKey =
+                connection.withDeadline(HANDSHAKE_TIMEOUT_MS) {
+                    Handshake.client(connection, phone.watchId, channel, phone.key)
+                }
+            accepted = true
+            return Secured(connection, sessionKey)
         } finally {
-            if (!sent) connection.close()
+            if (!accepted) connection.close()
         }
     }
 }
