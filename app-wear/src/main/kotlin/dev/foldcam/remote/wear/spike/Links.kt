@@ -52,18 +52,23 @@ fun connectBluetooth(
         throw IOException("Izin Bluetooth belum diberikan")
     }
     val adapter = context.getSystemService(BluetoothManager::class.java).adapter
-    val phone =
-        adapter.bondedDevices.firstOrNull { it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.PHONE }
-            ?: throw IOException("HP belum dipasangkan lewat Bluetooth")
-    val socket = phone.createRfcommSocketToServiceRecord(uuid)
-    try {
-        socket.connect()
-        val connection = Connection(socket.inputStream, socket.outputStream) { socket.close() }
-        connection.send(ControlMessage.Hello(PROTOCOL_VERSION, token))
-        return connection
-    } catch (e: IOException) {
-        runCatching { socket.close() }
-        throw e
+    // Jam bisa dipasangkan dengan lebih dari satu HP; pakai yang menjawab layanan FoldCam.
+    val major = BluetoothClass.Device.Major.PHONE
+    val candidates =
+        adapter.bondedDevices
+            .filter { it.bluetoothClass?.majorDeviceClass in setOf(major, BluetoothClass.Device.Major.UNCATEGORIZED) }
+            .sortedBy { it.bluetoothClass?.majorDeviceClass != major }
+    return firstReachable(candidates) { phone ->
+        val socket = phone.createRfcommSocketToServiceRecord(uuid)
+        try {
+            socket.connect()
+            val connection = Connection(socket.inputStream, socket.outputStream) { socket.close() }
+            connection.send(ControlMessage.Hello(PROTOCOL_VERSION, token))
+            connection
+        } catch (e: IOException) {
+            socket.close()
+            throw e
+        }
     }
 }
 
@@ -108,4 +113,20 @@ fun connectWifi(
         runCatching { manager.unregisterNetworkCallback(callback) }
         throw e
     }
+}
+
+/** Mencoba tiap kandidat berurutan dan mengembalikan yang pertama tersambung. */
+fun <T, R> firstReachable(
+    candidates: List<T>,
+    connect: (T) -> R,
+): R {
+    var failure: IOException? = null
+    for (candidate in candidates) {
+        try {
+            return connect(candidate)
+        } catch (e: IOException) {
+            failure = e
+        }
+    }
+    throw failure ?: IOException("HP belum dipasangkan lewat Bluetooth")
 }
