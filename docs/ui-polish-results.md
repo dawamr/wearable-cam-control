@@ -28,7 +28,20 @@ Sampai panel zoom diperiksa, lensa yang tersembunyi dijawab "Zoom tidak tersedia
 ## Perubahan yang perlu diperhatikan saat menguji
 
 - Fase Merekam dan Menyambung ulang di panel HP hanya ada di data palsu; sesi sungguhan belum melaporkannya.
-- Pesan "Periksa rekaman di HP" hilang bila pengguna menekan "Hubungkan lagi" dan sambungan itu gagal; "Foto belum tentu terambil" sudah begitu sejak dulu.
+- Pesan "Periksa rekaman di HP" hilang bila pengguna menekan "Hubungkan lagi" dan sambungan itu gagal, atau bila pergelangan diturunkan; "Foto belum tentu terambil" sudah begitu sejak dulu (`foldcam-rm4`).
+
+## Hasil review kode
+
+Diperbaiki sesudah review (belum dilihat di perangkat; tidak ada tes JVM yang bisa menunjukkannya):
+
+| Temuan | Perbaikan | Yang harus dicek di perangkat |
+|---|---|---|
+| `REC 00:42` terpotong di jam | Lebar pill mengikuti isi | Pill rekaman, juga di layar "Buka kamera di HP" |
+| "Phone 15%" terpotong | Teks boleh lebih lebar dari 48 dp | Baterai HP 20% atau kurang, dua bahasa |
+| Kabar Bluetooth tidak pernah sampai (`RECEIVER_NOT_EXPORTED`), di layar pairing dan selama sesi | `RECEIVER_EXPORTED`, ditambah cadangan dari jawaban dialog | Matikan dan nyalakan Bluetooth saat pairing dan saat sesi |
+| Zoom tersembunyi: pesan tidak memberi jalan keluar | "Zoom tidak tersedia. Ketuk zoom di HP" (sebelumnya "Zoom tidak tersedia sekarang") | Apakah mengetuk zoom di HP memang memunculkan panelnya (probe Task 1) |
+
+Penerima Bluetooth selama sesi sudah salah sejak sebelum polesan, jadi `restartBluetooth()` belum pernah berjalan di perangkat.
 
 ## APK pembanding
 

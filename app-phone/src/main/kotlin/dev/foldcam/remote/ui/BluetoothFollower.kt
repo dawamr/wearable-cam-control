@@ -34,7 +34,9 @@ internal class BluetoothFollower(
             context,
             receiver,
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            // Pengirimnya aplikasi Bluetooth, bukan sistem: tanpa EXPORTED kabarnya tidak pernah sampai.
+            // Aksi ini hanya bisa dikirim Android sendiri, jadi aplikasi lain tidak bisa memalsukannya.
+            ContextCompat.RECEIVER_EXPORTED,
         )
         changed(context.bluetoothOn())
     }

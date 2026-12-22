@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -84,7 +86,8 @@ internal fun TopStatus(
     view: Viewfinder,
     modifier: Modifier,
 ) {
-    Box(modifier.size(FoldDimens.SideButton), contentAlignment = Alignment.Center) {
+    // Lebarnya mengikuti isi: "Phone 15%" lebih lebar dari satu target sentuh.
+    Box(modifier.height(FoldDimens.SideButton).widthIn(min = FoldDimens.SideButton), contentAlignment = Alignment.Center) {
         val low = view.lowBattery
         if (low == null) {
             TransportIcon(view.transport)
@@ -106,7 +109,8 @@ internal fun RecPill(
     seconds: Int,
     modifier: Modifier,
 ) {
-    Box(modifier.size(PILL_WIDTH, FoldDimens.SideButton), contentAlignment = Alignment.Center) {
+    // Tanpa lebar tetap: "● REC 00:42" lebih lebar dari pill mode.
+    Box(modifier.height(FoldDimens.SideButton).widthIn(min = PILL_WIDTH), contentAlignment = Alignment.Center) {
         val time = "%02d:%02d".format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
         Box(Modifier.background(Scrim, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp)) {
             Text(

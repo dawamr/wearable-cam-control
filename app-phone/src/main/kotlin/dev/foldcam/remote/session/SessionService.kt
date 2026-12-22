@@ -121,7 +121,8 @@ class SessionService : Service() {
             this,
             bluetooth,
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            // Lihat BluetoothFollower: aplikasi Bluetooth hanya didengar penerima EXPORTED.
+            ContextCompat.RECEIVER_EXPORTED,
         )
         rate =
             thread(name = "foldcam-rate", isDaemon = true) {

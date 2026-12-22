@@ -129,9 +129,11 @@ class MainActivity :
             if (result.resultCode == RESULT_OK) askCapture()
         }
 
-    // Jawabannya tidak dipakai: yang membuka pairing lagi adalah penerima keadaan Bluetooth di bawah.
+    // Cadangan bila kabar Bluetooth menyala tidak sampai; tidak berbuat apa-apa bila pairing sudah terbuka lagi.
     private val enableForPairing =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) real?.dispatch(PhoneAction.BluetoothChanged(on = true))
+        }
 
     /** Pairing mengikuti Bluetooth selama Activity terlihat. */
     private val bluetooth = BluetoothFollower(this) { on -> real?.dispatch(PhoneAction.BluetoothChanged(on)) }
