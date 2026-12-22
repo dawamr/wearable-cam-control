@@ -19,5 +19,6 @@ rootProject.name = "FoldCamRemote"
 include(":shared:protocol")
 include(":shared:design")
 include(":core:transport")
+include(":core:media")
 include(":app-phone")
 include(":app-wear")
