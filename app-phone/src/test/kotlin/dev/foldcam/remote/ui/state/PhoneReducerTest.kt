@@ -111,4 +111,24 @@ class PhoneReducerTest {
         assertEquals(searching.screen, waiting.act(PhoneAction.WatchLost).screen)
         assertEquals(PhoneScreen.SessionPanel, waiting.act(PhoneAction.PairedChanged("Watch")).screen)
     }
+
+    @Test
+    fun forgettingAsksFirst() {
+        val paired = session(SessionPhase.STREAMING).act(PhoneAction.PairedChanged("Watch"))
+        val asked = paired.act(PhoneAction.AskForgetWatch)
+
+        assertEquals(true to "Watch", asked.askingForget to asked.pairedWatch)
+        assertEquals(paired, asked.act(PhoneAction.KeepWatch))
+        val forgotten = asked.act(PhoneAction.ForgetWatch)
+        assertEquals(PhoneScreen.Pairing(null, CODE_SECONDS, null), forgotten.screen)
+        assertEquals(false, forgotten.askingForget)
+        assertEquals(false, asked.act(PhoneAction.PairedChanged(null)).askingForget)
+    }
+
+    @Test
+    fun forgetIsNotAskedWithoutAWatch() {
+        val unpaired = session(SessionPhase.IDLE)
+
+        assertEquals(unpaired, unpaired.act(PhoneAction.AskForgetWatch))
+    }
 }

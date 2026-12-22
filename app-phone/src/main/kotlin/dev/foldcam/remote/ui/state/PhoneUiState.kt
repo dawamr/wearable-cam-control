@@ -30,6 +30,8 @@ sealed interface PhoneScreen {
         val watchName: String?,
         /** Pasangkan sudah ditekan; menunggu jam setuju. */
         val waiting: Boolean = false,
+        /** Kanal pairing tidak bisa dibuka: tidak ada kode sampai Bluetooth menyala lagi. */
+        val bluetoothOff: Boolean = false,
     ) : PhoneScreen
 
     data object SessionPanel : PhoneScreen
@@ -51,6 +53,8 @@ data class PhoneUiState(
     val features: Set<Feature> = Feature.entries.toSet(),
     /** Nama jam yang dipasangkan; null berarti belum ada. */
     val pairedWatch: String? = null,
+    /** Lembar konfirmasi "Lupakan jam" sedang tampil. */
+    val askingForget: Boolean = false,
 )
 
 sealed interface PhoneAction {
@@ -77,7 +81,17 @@ sealed interface PhoneAction {
         val watchName: String?,
     ) : PhoneAction
 
+    data object AskForgetWatch : PhoneAction
+
+    data object KeepWatch : PhoneAction
+
     data object ForgetWatch : PhoneAction
+
+    data object OpenCamera : PhoneAction
+
+    data class BluetoothChanged(
+        val on: Boolean,
+    ) : PhoneAction
 
     data object Pair : PhoneAction
 

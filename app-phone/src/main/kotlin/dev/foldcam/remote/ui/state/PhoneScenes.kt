@@ -30,11 +30,13 @@ fun phoneScenes(foldable: Boolean): Map<String, PhoneUiState> {
         "onboarding-background" to of(PhoneScreen.Onboarding(Step.BACKGROUND, Step.entries.toSet() - Step.BACKGROUND)),
         "pairing" to of(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, SAMPLE_WATCH)),
         "pairing-expired" to of(PhoneScreen.Pairing(SAMPLE_CODE, 0, null)),
+        "pairing-bluetooth-off" to of(PhoneScreen.Pairing(null, CODE_SECONDS, null, bluetoothOff = true)),
         "idle" to session(SessionPhase.IDLE),
         "connecting" to session(SessionPhase.CONNECTING),
         "streaming" to session(SessionPhase.STREAMING),
         "recording" to session(SessionPhase.RECORDING),
         "reconnecting" to session(SessionPhase.RECONNECTING),
+        "forget" to session(SessionPhase.STREAMING).copy(askingForget = true),
         "calibration" to of(PhoneScreen.Calibrate(calibrated = false)),
         "calibration-done" to of(PhoneScreen.Calibrate(calibrated = true)),
     )

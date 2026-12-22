@@ -57,4 +57,5 @@
     <string name="session_channel">Sesi FoldCam</string>
     <string name="session_sharing">FoldCam sedang membagikan layar</string>
     <string name="bluetooth_off">Bluetooth mati; jam tidak bisa menyambung</string>
+    <string name="no_camera_app">Aplikasi kamera tidak ditemukan</string>
 </resources>

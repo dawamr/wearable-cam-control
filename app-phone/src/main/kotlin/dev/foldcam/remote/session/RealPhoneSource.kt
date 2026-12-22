@@ -36,6 +36,9 @@ interface PhoneEffects {
 
     /** Buka kamera lalu pasang lapisan kalibrasi di atasnya. */
     fun calibrate()
+
+    /** Buka aplikasi kamera bawaan. */
+    fun openCamera()
 }
 
 /** Status sesi hanya datang dari [SessionManager], jam dari [WatchRegistry], titik shutter dari [CalibrationStore]. */
@@ -95,7 +98,13 @@ class RealPhoneSource(
                 (current.value.screen as? PhoneScreen.Onboarding)?.let { effects?.grant(it.step) }
             PhoneAction.StartSession -> effects?.startSession()
             PhoneAction.EndSession -> effects?.endSession()
-            PhoneAction.ForgetWatch -> registry.forget()
+            PhoneAction.ForgetWatch -> {
+                // Sesi tanpa jam tidak bisa dipakai, dan panel yang memuat "Akhiri sesi" ikut hilang.
+                if (current.value.session.phase != SessionPhase.IDLE) effects?.endSession()
+                registry.forget()
+            }
+            PhoneAction.OpenCamera -> effects?.openCamera()
+            is PhoneAction.BluetoothChanged -> bluetooth(action)
             PhoneAction.StartCalibration -> effects?.calibrate()
             PhoneAction.ClearCalibration -> calibration.clear()
             PhoneAction.Pair -> {
@@ -111,9 +120,18 @@ class RealPhoneSource(
             is PhoneAction.PermissionsRead, is PhoneAction.SessionChanged, is PhoneAction.PairedChanged,
             is PhoneAction.WatchFound, PhoneAction.WatchLost, PhoneAction.Tick,
             is PhoneAction.CalibrationChanged, PhoneAction.OpenCalibration, PhoneAction.Back,
+            PhoneAction.AskForgetWatch, PhoneAction.KeepWatch,
             -> apply(action)
             else -> Unit
         }
+    }
+
+    /** Hanya berarti di layar pairing: kanalnya mati bersama Bluetooth. */
+    private fun bluetooth(action: PhoneAction.BluetoothChanged) {
+        val screen = current.value.screen as? PhoneScreen.Pairing ?: return
+        if (action.on && !screen.bluetoothOff) return
+        closeDoor()
+        apply(action)
     }
 
     private fun apply(action: PhoneAction) {
@@ -123,7 +141,7 @@ class RealPhoneSource(
 
     private fun syncDoor() {
         val screen = current.value.screen as? PhoneScreen.Pairing
-        val wanted = visible && screen != null && screen.secondsLeft > 0
+        val wanted = visible && screen != null && screen.secondsLeft > 0 && !screen.bluetoothOff
         if (wanted == (window != null)) return
         if (!wanted) {
             val closed = closeDoor()
@@ -134,7 +152,10 @@ class RealPhoneSource(
         val opening = Any()
         window = opening
         door = openDoor(events(opening))
-        if (door == null) effects?.startPairing()
+        if (door == null) {
+            effects?.startPairing()
+            apply(PhoneAction.BluetoothChanged(on = false))
+        }
     }
 
     /** True bila tadi ada kanal yang terbuka. */

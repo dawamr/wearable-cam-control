@@ -57,4 +57,5 @@
     <string name="session_channel">FoldCam session</string>
     <string name="session_sharing">FoldCam is sharing the screen</string>
     <string name="bluetooth_off">Bluetooth is off; the watch cannot connect</string>
+    <string name="no_camera_app">No camera app found</string>
 </resources>

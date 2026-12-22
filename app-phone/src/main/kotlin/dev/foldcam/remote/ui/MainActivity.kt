@@ -3,8 +3,10 @@ package dev.foldcam.remote.ui
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.projection.MediaProjectionConfig
@@ -12,6 +14,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -30,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
@@ -38,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.foldcam.remote.BuildConfig
+import dev.foldcam.remote.R
 import dev.foldcam.remote.camera.CameraController
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.session.CalibrationStore
@@ -119,22 +124,52 @@ class MainActivity :
             if (result.resultCode == RESULT_OK) askCapture()
         }
 
+    // Jawabannya tidak dipakai: yang membuka pairing lagi adalah penerima keadaan Bluetooth di bawah.
     private val enableForPairing =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK) real?.dispatch(PhoneAction.SearchAgain)
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+
+    private val bluetoothState =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                    BluetoothAdapter.STATE_ON -> real?.dispatch(PhoneAction.BluetoothChanged(on = true))
+                    BluetoothAdapter.STATE_TURNING_OFF -> real?.dispatch(PhoneAction.BluetoothChanged(on = false))
+                }
+            }
         }
+
+    private fun bluetoothOn() = getSystemService(BluetoothManager::class.java).adapter.isEnabled
+
+    /** Pairing mengikuti Bluetooth selama Activity terlihat. */
+    private fun watchBluetooth(shown: Boolean) {
+        if (shown) {
+            ContextCompat.registerReceiver(
+                this,
+                bluetoothState,
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            // Bisa sudah dinyalakan atau dimatikan selagi Activity tidak terlihat.
+            real?.dispatch(PhoneAction.BluetoothChanged(bluetoothOn()))
+        } else {
+            unregisterReceiver(bluetoothState)
+        }
+    }
 
     override fun grant(step: Step) = permissions.grant(step)
 
     override fun startPairing() {
-        if (!getSystemService(BluetoothManager::class.java).adapter.isEnabled) {
+        if (!bluetoothOn()) {
             enableForPairing.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
         }
     }
 
     /** Jam memulai lewat Bluetooth, jadi nyalakan dulu sebelum meminta rekam layar. */
     override fun startSession() {
-        if (getSystemService(BluetoothManager::class.java).adapter.isEnabled) {
+        if (bluetoothOn()) {
             askCapture()
         } else {
             enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
@@ -155,12 +190,22 @@ class MainActivity :
 
     override fun endSession() = SessionService.stop(this)
 
-    override fun calibrate() {
+    override fun openCamera() {
+        launchCamera()
+    }
+
+    /** Membuka aplikasi kamera bawaan; false (dengan pemberitahuan) bila tidak ada. */
+    private fun launchCamera(): Boolean =
         try {
-            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
         } catch (_: ActivityNotFoundException) {
-            return
+            Toast.makeText(this, R.string.no_camera_app, Toast.LENGTH_LONG).show()
+            false
         }
+
+    override fun calibrate() {
+        if (!launchCamera()) return
         // Hasilnya datang sesudah Activity ini tertutup kamera, jadi yang menyimpan bukan Activity.
         val store = calibrations
         CameraController.calibrate { point -> point?.let(store::save) }
@@ -196,9 +241,12 @@ class MainActivity :
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 // Melipat HP membuat ulang Activity; pairing yang sedang jalan jangan diputus karenanya.
-                when {
-                    event == Lifecycle.Event.ON_START -> real?.visible(true)
-                    event == Lifecycle.Event.ON_STOP && !isChangingConfigurations -> real?.visible(false)
+                if (event == Lifecycle.Event.ON_START) {
+                    real?.visible(true)
+                    watchBluetooth(true)
+                } else if (event == Lifecycle.Event.ON_STOP) {
+                    watchBluetooth(false)
+                    if (!isChangingConfigurations) real?.visible(false)
                 }
             },
         )

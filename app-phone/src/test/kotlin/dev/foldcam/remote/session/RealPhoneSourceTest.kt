@@ -78,7 +78,12 @@ class RealPhoneSourceTest {
             }
 
             override fun endSession() {
+                pairedAtEnd = registry.watch.value
                 calls += "end"
+            }
+
+            override fun openCamera() {
+                calls += "camera"
             }
 
             override fun startPairing() {
@@ -91,6 +96,9 @@ class RealPhoneSourceTest {
         }
     private val doors = mutableListOf<Door>()
     private var radio = true
+
+    /** Jam yang masih terpasang saat sesi diminta berakhir. */
+    private var pairedAtEnd: PairedWatch? = null
     private val test = TestScope(UnconfinedTestDispatcher())
     private val source by lazy {
         RealPhoneSource(
@@ -314,5 +322,89 @@ class RealPhoneSourceTest {
 
         assertNull(calibration.point.value)
         assertEquals(PhoneScreen.Calibrate(calibrated = false), screen)
+    }
+
+    @Test
+    fun forgettingDuringASessionEndsItFirst() {
+        registry.save(watch)
+        granted()
+        manager.captureStarted()
+
+        source.dispatch(PhoneAction.ForgetWatch)
+
+        assertEquals(listOf("end"), calls)
+        assertSame(watch, pairedAtEnd)
+        assertNull(registry.watch.value)
+    }
+
+    @Test
+    fun forgettingWithoutASessionEndsNothing() {
+        registry.save(watch)
+        granted()
+
+        source.dispatch(PhoneAction.ForgetWatch)
+
+        assertEquals(emptyList<String>(), calls)
+        assertNull(registry.watch.value)
+    }
+
+    private fun foundAWatch() {
+        granted()
+        doors.single().events.found("Jam", "111111")
+    }
+
+    @Test
+    fun bluetoothTurningOffRemovesTheCode() {
+        foundAWatch()
+
+        source.dispatch(PhoneAction.BluetoothChanged(false))
+
+        assertEquals(true, doors.single().closed)
+        assertEquals(PhoneScreen.Pairing(null, 120, null, bluetoothOff = true), screen)
+        seconds(5)
+        assertEquals(120, pairing.secondsLeft)
+        assertEquals(1, doors.size)
+    }
+
+    @Test
+    fun bluetoothComingBackReopensPairing() {
+        foundAWatch()
+        source.dispatch(PhoneAction.BluetoothChanged(false))
+
+        source.dispatch(PhoneAction.BluetoothChanged(true))
+
+        assertEquals(listOf(true, false), doors.map { it.closed })
+        assertEquals(PhoneScreen.Pairing(null, 120, null), screen)
+    }
+
+    @Test
+    fun refusingBluetoothAsksOnce() {
+        radio = false
+        granted()
+        seconds(5)
+        source.dispatch(PhoneAction.BluetoothChanged(false))
+
+        assertEquals(listOf("bluetooth"), calls)
+        assertEquals(true, pairing.bluetoothOff)
+    }
+
+    @Test
+    fun bluetoothOnDoesNotDisturbAnOpenDoor() {
+        foundAWatch()
+
+        source.dispatch(PhoneAction.BluetoothChanged(true))
+
+        assertEquals(false, doors.single().closed)
+        assertEquals("111111", pairing.code)
+    }
+
+    @Test
+    fun openCameraAsksTheActivity() {
+        registry.save(watch)
+        granted()
+
+        source.dispatch(PhoneAction.OpenCamera)
+
+        assertEquals(listOf("camera"), calls)
     }
 }
