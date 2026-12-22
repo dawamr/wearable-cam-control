@@ -20,6 +20,7 @@ class AvcEncoder(
     private val thread = HandlerThread("foldcam-encoder").apply { start() }
     private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     private var config: ByteArray? = null
+    private val gate = StopGate()
 
     val inputSurface: Surface
 
@@ -42,7 +43,7 @@ class AvcEncoder(
     }
 
     fun release() {
-        runCatching { codec.stop() }
+        gate.stop { runCatching { codec.stop() } }
         codec.release()
         inputSurface.release()
         thread.quitSafely()
@@ -69,6 +70,12 @@ class AvcEncoder(
             codec: MediaCodec,
             index: Int,
             info: MediaCodec.BufferInfo,
+        ) = gate.whileRunning { deliver(codec, index, info) }
+
+        private fun deliver(
+            codec: MediaCodec,
+            index: Int,
+            info: MediaCodec.BufferInfo,
         ) {
             val buffer = codec.getOutputBuffer(index) ?: return
             buffer.position(info.offset)
@@ -85,7 +92,9 @@ class AvcEncoder(
         override fun onOutputFormatChanged(
             codec: MediaCodec,
             format: MediaFormat,
-        ) {
+        ) = gate.whileRunning { keepConfig(format) }
+
+        private fun keepConfig(format: MediaFormat) {
             if (config != null) return
             val sps = format.getByteBuffer("csd-0") ?: return
             val pps = format.getByteBuffer("csd-1")
