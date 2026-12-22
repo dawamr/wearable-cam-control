@@ -91,10 +91,25 @@ class ControlServerTest {
         assertEquals("sambungan yang ditutup jam bukan putus", 0, deaths.get())
     }
 
+    // Sebelum detak pertama jam masih memilih jalur (mencoba Wi-Fi bisa belasan detik).
+    @Test(timeout = 5_000)
+    fun aWatchStillChoosingItsPathIsNotDropped() {
+        val (watchEnd, phoneEnd) = pipedPair()
+        val serving = thread { server(FAST).serve(phoneEnd, KEY) }
+
+        serving.join(600)
+
+        assertTrue(serving.isAlive)
+        assertEquals(0, deaths.get())
+        watchEnd.close()
+        serving.join(2_000)
+    }
+
     @Test(timeout = 5_000)
     fun silentWatchIsDropped() {
-        val (_, phoneEnd) = pipedPair()
+        val (watchEnd, phoneEnd) = pipedPair()
         val serving = thread { server(FAST).serve(phoneEnd, KEY) }
+        watchEnd.say(ControlMessage.Ping(1))
 
         serving.join(2_000)
 
@@ -123,9 +138,12 @@ class ControlServerTest {
     @Test(timeout = 5_000)
     fun aReplacedControlChannelDoesNotDropTheNewOne() {
         val server = server(FAST)
-        val (_, stalePhoneEnd) = pipedPair()
+        val (staleWatchEnd, stalePhoneEnd) = pipedPair()
         val (watchEnd, phoneEnd) = pipedPair()
         val stale = thread { server.serve(stalePhoneEnd, KEY) }
+        LineSigner(KEY, Side.WATCH).let {
+            staleWatchEnd.output.write((it.sign(ControlMessage.Ping(1)) + "\n").toByteArray())
+        }
         Thread.sleep(50)
         val fresh = thread { server.serve(phoneEnd, KEY) }
         val alive =

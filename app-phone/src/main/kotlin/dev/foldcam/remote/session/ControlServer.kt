@@ -89,8 +89,9 @@ class ControlServer(
     private inner class Pulse(
         private val client: ControlClient,
     ) : Thread("foldcam-pulse") {
+        /** null sampai detak pertama: sebelum itu jam masih memilih jalur dan belum berdetak. */
         @Volatile
-        private var heardAt = System.nanoTime()
+        private var heardAt: Long? = null
 
         /** Selama perintah dikerjakan bacaan berhenti, jadi diamnya bukan salah jam. */
         @Volatile
@@ -113,7 +114,8 @@ class ControlServer(
                 while (true) {
                     sleep(heartbeat.intervalMs)
                     val now = System.nanoTime()
-                    if (!busy && now - heardAt >= TimeUnit.MILLISECONDS.toNanos(heartbeat.deadMs)) {
+                    val silentFor = heardAt?.let { now - it } ?: 0
+                    if (!busy && silentFor >= TimeUnit.MILLISECONDS.toNanos(heartbeat.deadMs)) {
                         dead = true
                         client.close()
                         return
