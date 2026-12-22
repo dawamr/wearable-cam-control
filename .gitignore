@@ -4,3 +4,13 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Gradle / Android
+.gradle/
+build/
+.kotlin/
+local.properties
+*.apk
+.idea/
+*.iml
+.superpowers/
