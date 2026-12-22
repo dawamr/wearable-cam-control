@@ -34,4 +34,6 @@
     <string name="reconnect">Hubungkan lagi</string>
     <string name="fail_press">Shutter gagal</string>
     <string name="shot_unconfirmed">Foto belum tentu terambil</string>
+    <string name="mode_other">Lain</string>
+    <string name="fail_not_changed">Kamera tidak berubah</string>
 </resources>

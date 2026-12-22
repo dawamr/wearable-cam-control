@@ -1,26 +1,44 @@
 package dev.foldcam.remote.wear.ui.state
 
 import dev.foldcam.remote.design.TransportKind
+import dev.foldcam.remote.protocol.ControlMessage
 
-enum class CaptureMode { PHOTO, VIDEO, PORTRAIT }
+enum class CaptureMode { PHOTO, VIDEO, PORTRAIT, OTHER }
 
 enum class TimerSetting(
     val seconds: Int,
 ) {
     OFF(seconds = 0),
     S3(seconds = 3),
-    S5(seconds = 5),
-    S10(seconds = 10),
 }
 
-enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY, PRESS_FAILED }
+enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY, PRESS_FAILED, NOT_CHANGED }
 
 /** Kontrol yang belum punya fungsi nyata disembunyikan oleh sumber data asli. */
 enum class Feature { TIMER, MODE, LENS }
 
+/** Yang diminta jam dari kamera HP. */
+sealed interface CameraRequest {
+    data object Photo : CameraRequest
+
+    data class Record(
+        val on: Boolean,
+    ) : CameraRequest
+
+    data class Mode(
+        val mode: CaptureMode,
+    ) : CameraRequest
+
+    /** [lens] adalah label di layar, misalnya "0.5×". */
+    data class Lens(
+        val lens: String,
+    ) : CameraRequest
+}
+
 sealed interface ShotFeedback {
     data class Pending(
         val id: Int,
+        val request: CameraRequest = CameraRequest.Photo,
     ) : ShotFeedback
 
     data class Taken(
@@ -48,7 +66,14 @@ data class Viewfinder(
     val ambient: Boolean = false,
     val shotCount: Int = 0,
     val features: Set<Feature> = Feature.entries.toSet(),
-)
+    val cameraOpen: Boolean = true,
+) {
+    private val asked get() = (shot as? ShotFeedback.Pending)?.request
+
+    /** Tujuan langsung tampil selagi HP belum menjawab; gagal berarti kembali ke yang sebenarnya. */
+    val shownMode: CaptureMode get() = (asked as? CameraRequest.Mode)?.mode ?: mode
+    val shownLens: String get() = (asked as? CameraRequest.Lens)?.lens ?: lens
+}
 
 enum class LinkProblem { LINK_LOST, CONNECT_FAILED, SESSION_ENDED, UPDATE_NEEDED }
 
@@ -131,6 +156,11 @@ sealed interface WatchAction {
     data class ShotResult(
         val id: Int,
         val failure: FailReason?,
+    ) : WatchAction
+
+    /** Keadaan kamera yang dilaporkan HP. */
+    data class CameraRead(
+        val camera: ControlMessage.Camera,
     ) : WatchAction
 
     /** Angka yang berubah selama preview; null berarti tidak berubah. */

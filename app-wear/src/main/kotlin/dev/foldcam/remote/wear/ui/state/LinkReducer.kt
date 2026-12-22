@@ -15,6 +15,20 @@ val blankViewfinder =
         features = emptySet(),
     )
 
+/** Sambungan baru belum tahu apa-apa: timer, dan rekaman yang belum dibantah HP, dibawa dari sebelumnya. */
+private fun resumed(
+    reported: Viewfinder?,
+    previous: Viewfinder?,
+): Viewfinder? {
+    if (reported == null || previous == null) return reported ?: previous
+    val held = previous.recordingSeconds.takeIf { reported.recordingSeconds == null }
+    return reported.copy(
+        timer = previous.timer,
+        mode = if (held != null) previous.mode else reported.mode,
+        recordingSeconds = held ?: reported.recordingSeconds,
+    )
+}
+
 /** Tawaran pemasangan dan "tidak ada HP terpasang" berlaku di layar sambungan mana pun. */
 private fun elsewhere(action: WatchAction): WatchUiState? =
     when (action) {
@@ -39,7 +53,7 @@ internal fun reduceConnecting(
     action: WatchAction,
 ): WatchUiState =
     elsewhere(action) ?: when (action) {
-        is WatchAction.Connected -> WatchUiState.Ready(action.view ?: state.resume ?: defaultViewfinder)
+        is WatchAction.Connected -> WatchUiState.Ready(resumed(action.view, state.resume) ?: defaultViewfinder)
         WatchAction.LinkLost -> WatchUiState.Disconnected(state.resume ?: blankViewfinder, LinkProblem.CONNECT_FAILED)
         is WatchAction.LinkEnded -> WatchUiState.Disconnected(state.resume ?: blankViewfinder, action.problem)
         else -> state
@@ -51,7 +65,7 @@ internal fun reduceDisconnected(
 ): WatchUiState =
     elsewhere(action) ?: when (action) {
         WatchAction.Reconnect -> WatchUiState.Connecting(state.last.transport, state.last)
-        is WatchAction.Connected -> WatchUiState.Ready(action.view ?: state.last)
+        is WatchAction.Connected -> WatchUiState.Ready(resumed(action.view, state.last) ?: state.last)
         is WatchAction.LinkEnded -> state.copy(problem = action.problem)
         is WatchAction.Retrying -> state.copy(retrying = action.active)
         else -> state
@@ -68,7 +82,7 @@ internal fun reduceUnpaired(action: WatchAction): WatchUiState =
 internal fun suspended(state: WatchUiState): WatchUiState {
     val last =
         when (state) {
-            is WatchUiState.Ready -> state.view.copy(countdown = null, recordingSeconds = null, shot = null)
+            is WatchUiState.Ready -> state.view.copy(countdown = null, shot = null)
             is WatchUiState.Disconnected -> state.last
             is WatchUiState.Connecting -> return state
             WatchUiState.Unpaired, is WatchUiState.Pairing -> blankViewfinder

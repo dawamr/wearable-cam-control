@@ -12,6 +12,9 @@ val watchScenes: Map<String, WatchUiState> =
         "taken" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Taken(1))),
         "failed" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Failed(1, FailReason.CAMERA_NOT_FOREGROUND))),
         "recording" to WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42)),
+        "camera-closed" to
+            WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42, cameraOpen = false)),
+        "other-mode" to WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.OTHER)),
         "ambient" to WatchUiState.Ready(defaultViewfinder.copy(ambient = true)),
         "unpaired" to WatchUiState.Unpaired,
         "pairing" to WatchUiState.Pairing(SAMPLE_CODE),
@@ -21,4 +24,6 @@ val watchScenes: Map<String, WatchUiState> =
         "reconnecting" to WatchUiState.Disconnected(defaultViewfinder, retrying = true),
         "session-ended" to WatchUiState.Disconnected(defaultViewfinder, LinkProblem.SESSION_ENDED),
         "update" to WatchUiState.Disconnected(defaultViewfinder, LinkProblem.UPDATE_NEEDED),
+        "disconnected-recording" to
+            WatchUiState.Disconnected(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42)),
     )

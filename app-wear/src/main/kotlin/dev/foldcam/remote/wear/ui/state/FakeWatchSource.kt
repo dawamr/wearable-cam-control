@@ -77,5 +77,6 @@ class FakeWatchSource(
             }
     }
 
-    private fun WatchUiState.isTiming() = this is WatchUiState.Ready && (view.countdown != null || view.recordingSeconds != null)
+    private fun WatchUiState.isTiming() =
+        this is WatchUiState.Ready && (view.countdown != null || (view.recordingSeconds != null && view.cameraOpen))
 }

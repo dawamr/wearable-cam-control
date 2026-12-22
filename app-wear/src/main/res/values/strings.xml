@@ -34,4 +34,6 @@
     <string name="reconnect">Reconnect</string>
     <string name="fail_press">Shutter failed</string>
     <string name="shot_unconfirmed">Photo may not have been taken</string>
+    <string name="mode_other">Other</string>
+    <string name="fail_not_changed">Camera didn\'t change</string>
 </resources>

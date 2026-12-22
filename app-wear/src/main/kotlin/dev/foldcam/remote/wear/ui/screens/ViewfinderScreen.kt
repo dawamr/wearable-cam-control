@@ -168,6 +168,7 @@ private fun BottomControls(
                 CaptureMode.PHOTO -> R.string.mode_photo
                 CaptureMode.VIDEO -> R.string.mode_video
                 CaptureMode.PORTRAIT -> R.string.mode_portrait
+                CaptureMode.OTHER -> R.string.mode_other
             },
         )
     val guard = rememberTapGuard(recording)
@@ -238,6 +239,7 @@ private fun ShotOverlay(shot: ShotFeedback?) {
                         FailReason.NO_REPLY -> R.string.fail_no_reply
                         FailReason.CAMERA_NOT_FOREGROUND -> R.string.fail_camera
                         FailReason.PRESS_FAILED -> R.string.fail_press
+                        FailReason.NOT_CHANGED -> R.string.fail_not_changed
                     },
                 )
             is ShotFeedback.Pending, null -> return

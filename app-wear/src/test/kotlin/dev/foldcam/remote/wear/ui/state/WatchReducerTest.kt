@@ -1,6 +1,8 @@
 package dev.foldcam.remote.wear.ui.state
 
 import dev.foldcam.remote.design.TransportKind
+import dev.foldcam.remote.protocol.CameraMode
+import dev.foldcam.remote.protocol.ControlMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -12,10 +14,28 @@ class WatchReducerTest {
             fps = 28,
             phoneBattery = 76,
             mode = CaptureMode.PHOTO,
-            modes = CaptureMode.entries,
+            modes = listOf(CaptureMode.PHOTO, CaptureMode.VIDEO, CaptureMode.PORTRAIT),
             lens = "1×",
-            lenses = listOf("0.6×", "1×", "3×"),
+            lenses = listOf("0.5×", "1×", "2×"),
         )
+
+    private val video = view.copy(mode = CaptureMode.VIDEO)
+
+    private val WatchUiState.pending get() = (view.shot as? ShotFeedback.Pending)?.request
+
+    /** Jawaban HP untuk permintaan yang sedang ditunggu. */
+    private fun WatchUiState.answered(failure: FailReason? = null) =
+        act(WatchAction.ShotResult((view.shot as ShotFeedback.Pending).id, failure))
+
+    private fun read(
+        mode: CameraMode = CameraMode.PHOTO,
+        recording: Int? = null,
+        lenses: List<String> = listOf("0.5", "1", "2"),
+        lens: String? = "1",
+        modes: List<CameraMode> = listOf(CameraMode.PHOTO, CameraMode.VIDEO, CameraMode.PORTRAIT),
+    ) = WatchAction.CameraRead(ControlMessage.Camera(true, mode, modes, lenses, lens, recording))
+
+    private val closed = WatchAction.CameraRead(ControlMessage.Camera(open = false))
 
     private fun ready(view: Viewfinder = this.view): WatchUiState = WatchUiState.Ready(view)
 
@@ -24,14 +44,11 @@ class WatchReducerTest {
     private val WatchUiState.view get() = (this as WatchUiState.Ready).view
 
     @Test
-    fun timerCyclesOffThreeFiveTenOff() {
-        var state = ready()
-        val seen =
-            List(4) {
-                state = state.act(WatchAction.CycleTimer)
-                state.view.timer
-            }
-        assertEquals(listOf(TimerSetting.S3, TimerSetting.S5, TimerSetting.S10, TimerSetting.OFF), seen)
+    fun timerTogglesOffAndThreeSeconds() {
+        val on = ready().act(WatchAction.CycleTimer)
+
+        assertEquals(TimerSetting.S3, on.view.timer)
+        assertEquals(TimerSetting.OFF, on.act(WatchAction.CycleTimer).view.timer)
     }
 
     @Test
@@ -55,37 +72,142 @@ class WatchReducerTest {
     }
 
     @Test
-    fun videoShutterStartsAndStopsRecording() {
-        val recording = ready(view.copy(mode = CaptureMode.VIDEO)).act(WatchAction.Shutter)
+    fun videoShutterAsksToStartThenStop() {
+        val asked = ready(video).act(WatchAction.Shutter)
+        assertEquals(CameraRequest.Record(on = true), asked.pending)
+        assertNull("belum merekam sampai HP membuktikannya", asked.view.recordingSeconds)
+
+        val recording = asked.answered()
         assertEquals(0, recording.view.recordingSeconds)
-        val later = recording.act(WatchAction.Tick)
-        assertEquals(1, later.view.recordingSeconds)
-        assertNull(later.act(WatchAction.Shutter).view.recordingSeconds)
+        assertNull(recording.view.shot)
+
+        val stopping = recording.act(WatchAction.Shutter)
+        assertEquals(CameraRequest.Record(on = false), stopping.pending)
+        assertNull(stopping.answered().view.recordingSeconds)
     }
 
     @Test
-    fun timerModeAndLensAreLockedWhileRecording() {
-        val recording = ready(view.copy(mode = CaptureMode.VIDEO)).act(WatchAction.Shutter)
-        assertEquals(recording, recording.act(WatchAction.CycleTimer, WatchAction.NextMode, WatchAction.NextLens))
+    fun theRecordingClockComesFromThePhone() {
+        val asked = ready(video).act(WatchAction.Shutter, read(CameraMode.VIDEO, recording = 4))
+
+        assertEquals(4, asked.view.recordingSeconds)
+        assertEquals("jam yang sudah jalan tidak diulang dari nol", 4, asked.answered().view.recordingSeconds)
+        assertNull(asked.answered().act(read(CameraMode.VIDEO)).view.recordingSeconds)
+    }
+
+    @Test
+    fun stoppingNeedsNoCountdown() {
+        val state = ready(video.copy(timer = TimerSetting.S3, recordingSeconds = 5)).act(WatchAction.Shutter)
+
+        assertNull(state.view.countdown)
+        assertEquals(CameraRequest.Record(on = false), state.pending)
+    }
+
+    @Test
+    fun timerAndModeAreLockedWhileRecordingButLensIsNot() {
+        val recording = ready(video.copy(recordingSeconds = 2))
+        assertEquals(recording, recording.act(WatchAction.CycleTimer, WatchAction.NextMode, WatchAction.PreviousMode))
+
+        val zooming = recording.act(WatchAction.NextLens)
+        assertEquals(CameraRequest.Lens("2×"), zooming.pending)
+        assertEquals("2×", zooming.view.shownLens)
+        val zoomed = zooming.answered()
+        assertEquals("2×", zoomed.view.lens)
+        assertEquals(2, zoomed.view.recordingSeconds)
+    }
+
+    @Test
+    fun aModeRequestShowsItsTargetUntilItFails() {
+        val asked = ready().act(WatchAction.NextMode)
+        assertEquals(CameraRequest.Mode(CaptureMode.VIDEO), asked.pending)
+        assertEquals(CaptureMode.VIDEO, asked.view.shownMode)
+        assertEquals(CaptureMode.PHOTO, asked.view.mode)
+        assertEquals("satu permintaan sekaligus", asked, asked.act(WatchAction.Shutter, WatchAction.NextLens))
+
+        val failed = asked.answered(FailReason.NOT_CHANGED)
+        assertEquals(CaptureMode.PHOTO, failed.view.shownMode)
+        assertEquals(ShotFeedback.Failed(1, FailReason.NOT_CHANGED), failed.view.shot)
+
+        assertEquals(CaptureMode.VIDEO, asked.answered().view.mode)
     }
 
     @Test
     fun modeAndLensWrapAround() {
-        assertEquals(CaptureMode.PORTRAIT, ready().act(WatchAction.PreviousMode).view.mode)
-        assertEquals("0.6×", ready(view.copy(lens = "3×")).act(WatchAction.NextLens).view.lens)
+        assertEquals(CaptureMode.PORTRAIT, ready().act(WatchAction.PreviousMode).view.shownMode)
+        assertEquals("0.5×", ready(view.copy(lens = "2×")).act(WatchAction.NextLens).view.shownLens)
     }
 
     @Test
-    fun linkLostDropsCountdownAndRecording() {
+    fun aSingleLensCannotBeCycled() {
+        val state = ready(view.copy(lens = "1×", lenses = listOf("1×")))
+
+        assertEquals(state, state.act(WatchAction.NextLens))
+    }
+
+    @Test
+    fun otherModeHasNoShutterAndReturnsToPhoto() {
+        val other = ready().act(read(CameraMode.OTHER))
+        assertEquals(other, other.act(WatchAction.Shutter))
+
+        listOf(WatchAction.NextMode, WatchAction.PreviousMode).forEach {
+            assertEquals(CameraRequest.Mode(CaptureMode.PHOTO), other.act(it).pending)
+        }
+    }
+
+    @Test
+    fun theCameraDecidesWhichControlsExist() {
+        val full = ready().act(read(CameraMode.PORTRAIT, lenses = listOf("1", "2"), lens = "2"))
+        assertEquals(CaptureMode.PORTRAIT, full.view.mode)
+        assertEquals(listOf("1×", "2×"), full.view.lenses)
+        assertEquals("2×", full.view.lens)
+        assertEquals(Feature.entries.toSet(), full.view.features)
+
+        val plain = ready().act(read(modes = emptyList(), lenses = emptyList(), lens = null))
+        assertEquals(setOf(Feature.TIMER), plain.view.features)
+
+        val unselected = ready().act(read(lens = null))
+        assertEquals("tanpa lensa terpilih tidak ada chip kosong", false, Feature.LENS in unselected.view.features)
+    }
+
+    @Test
+    fun closedCameraKeepsTheClockAndRefusesTheShutter() {
+        val state = ready().act(read(CameraMode.VIDEO, recording = 7), closed)
+
+        assertEquals(false, state.view.cameraOpen)
+        assertEquals(7, state.view.recordingSeconds)
+        assertEquals(CaptureMode.VIDEO, state.view.mode)
+        assertEquals(listOf("0.5×", "1×", "2×"), state.view.lenses)
+        assertEquals(state, state.act(WatchAction.Shutter, WatchAction.NextMode, WatchAction.NextLens))
+        assertEquals(true, state.act(read(CameraMode.VIDEO, recording = 9)).view.cameraOpen)
+    }
+
+    @Test
+    fun aChangedCameraCancelsTheCountdown() {
+        val counting = ready(video.copy(timer = TimerSetting.S3)).act(WatchAction.Shutter)
+
+        assertEquals(3, counting.act(read(CameraMode.VIDEO)).view.countdown)
+        listOf(closed, read(CameraMode.PHOTO), read(CameraMode.VIDEO, recording = 0)).forEach {
+            val after = counting.act(it, WatchAction.Tick, WatchAction.Tick, WatchAction.Tick)
+            assertNull(after.view.countdown)
+            assertNull("tidak ada yang dikirim", after.view.shot)
+        }
+    }
+
+    @Test
+    fun linkLossAndReconnectKeepRecordingAndTimer() {
         val lost = ready().act(WatchAction.CycleTimer, WatchAction.Shutter, WatchAction.LinkLost)
-        val last = (lost as WatchUiState.Disconnected).last
-        assertNull(last.countdown)
-        val back = lost.act(WatchAction.Reconnect, WatchAction.Connected())
+        assertNull((lost as WatchUiState.Disconnected).last.countdown)
+        val back = lost.act(WatchAction.Reconnect, WatchAction.Connected(blankViewfinder))
         assertNull(back.view.shot)
         assertEquals(TimerSetting.S3, back.view.timer)
 
-        val filming = ready(view.copy(mode = CaptureMode.VIDEO)).act(WatchAction.Shutter, WatchAction.LinkLost)
-        assertNull((filming as WatchUiState.Disconnected).last.recordingSeconds)
+        val filming = ready(video.copy(recordingSeconds = 8)).act(WatchAction.LinkLost)
+        assertEquals(8, (filming as WatchUiState.Disconnected).last.recordingSeconds)
+        val away = filming.act(WatchAction.Suspended)
+        val again = away.act(WatchAction.Connected(blankViewfinder))
+        assertEquals(8, again.view.recordingSeconds)
+        assertEquals(CaptureMode.VIDEO, again.view.mode)
+        assertNull(again.act(read(CameraMode.VIDEO)).view.recordingSeconds)
     }
 
     @Test

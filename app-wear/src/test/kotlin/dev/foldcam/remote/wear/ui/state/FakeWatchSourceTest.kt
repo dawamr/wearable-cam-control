@@ -43,4 +43,23 @@ class FakeWatchSourceTest {
             advanceTimeBy(1_501)
             assertEquals(WatchUiState.Ready(defaultViewfinder), source.state.value)
         }
+
+    @Test
+    fun videoRecordingStartsAndTicks() =
+        runTest {
+            val source = FakeWatchSource(backgroundScope, WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO)))
+            source.dispatch(WatchAction.Shutter)
+            runCurrent()
+            advanceTimeBy(1_400)
+            assertEquals(1, source.view().recordingSeconds)
+        }
+
+    @Test
+    fun aClosedCameraFreezesTheClock() =
+        runTest {
+            val closed = defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 9, cameraOpen = false)
+            val source = FakeWatchSource(backgroundScope, WatchUiState.Ready(closed))
+            advanceTimeBy(5_000)
+            assertEquals(9, source.view().recordingSeconds)
+        }
 }
