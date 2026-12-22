@@ -7,6 +7,15 @@ class WatchScenesTest {
     @Test
     fun everyWatchStateHasAScene() {
         val shown = watchScenes.values.map { it::class }.toSet()
-        assertEquals(WatchUiState::class.sealedSubclasses.size, shown.size)
+        // Daftar ditulis eksplisit: sealedSubclasses butuh kotlin-reflect.
+        val all =
+            setOf(
+                WatchUiState.Unpaired::class,
+                WatchUiState.Pairing::class,
+                WatchUiState.Connecting::class,
+                WatchUiState.Ready::class,
+                WatchUiState.Disconnected::class,
+            )
+        assertEquals(all, shown)
     }
 }
