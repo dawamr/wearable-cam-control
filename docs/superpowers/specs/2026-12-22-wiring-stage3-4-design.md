@@ -1,6 +1,6 @@
 # FoldCam Remote: tahap 3 dan 4 — timer, video, mode, zoom, kalibrasi shutter
 
-Tanggal: 22 Desember 2026. Status: menunggu persetujuan pemilik.
+Tanggal: 22 Desember 2026. Status: disetujui pemilik (22 Desember 2026).
 
 Lanjutan `2026-12-22-wiring-v0.1-design.md` dan `2026-12-22-wiring-stage2-design.md`. Kedua tahap dikerjakan dalam satu putaran. Pemilik melaporkan uji terima tahap 2 dan uji Bluetooth tahap 1 sudah lulus (`docs/stage2-results.md` belum diperbarui sesuai laporan itu).
 
