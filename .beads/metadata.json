@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "foldcam",
+  "project_id": "4838de77-f33d-45f2-87bf-77ecc666bd18"
+}
