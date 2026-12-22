@@ -4,15 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-M0 spike in progress. Only `:shared:protocol` is in the build so far; `:app-phone` and `:app-wear` wait for the Android SDK. The plan is `docs/superpowers/plans/2026-12-22-setup-dan-spike-m0.md`, the spec sits in `docs/superpowers/specs/`, and progress is tracked in Beads.
+M0 spike in progress. App code lives in the `spike` packages and is meant to be thrown away; `:shared:protocol` is kept. The plan is `docs/superpowers/plans/2026-12-22-setup-dan-spike-m0.md`, the spec sits in `docs/superpowers/specs/`, and progress is tracked in Beads.
 
 ```bash
-./scripts/gw :shared:protocol:test                                   # unit tests
+./scripts/gw assembleDebug                                           # both debug APKs
+./scripts/gw testDebugUnitTest :shared:protocol:test                 # all unit tests
 ./scripts/gw :shared:protocol:test --tests '*FrameCodecTest'         # one test class
 ./scripts/gw :shared:protocol:ktlintCheck :shared:protocol:detekt    # lint
 ```
 
-`scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25).
+`scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25). `local.properties` (not committed) holds `sdk.dir` and `foldcam.spikeToken`.
+
+Install with `adb -s <serial> install -r app-wear/build/outputs/apk/debug/app-wear-debug.apk` (phone: `app-phone/...`). Use the Homebrew `adb` rather than `installDebug`, so the adb server does not change version and drop the wireless watch.
 
 - `docs/PRD.md`: the product and architecture spec (draft v0.1).
 - `docs/artefact.html`: companion UI design recommendation, a self-contained page with mockups. Watch screen states are in the `STATES` object and app color tokens in the `TOKENS` array of its script. The CSS variables at the top style the document itself and are not app tokens.

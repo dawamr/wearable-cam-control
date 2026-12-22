@@ -17,3 +17,5 @@ dependencyResolutionManagement {
 rootProject.name = "FoldCamRemote"
 
 include(":shared:protocol")
+include(":app-phone")
+include(":app-wear")
