@@ -6,6 +6,24 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
+/**
+ * Menaruh [work] di antrean lewat [post] dan menunggu hasilnya. Bila pemanggil sudah menyerah saat giliran
+ * tiba, [work] tidak dijalankan; pekerjaan yang lama memeriksa `wanted` lagi sebelum menekan. Tanpa ini
+ * tekanan yang sudah dilaporkan gagal masih bisa jalan belakangan, di samping tekanan ulang dari jam.
+ */
+internal suspend fun <T : Any> handOff(
+    timeoutMs: Long,
+    post: (() -> Unit) -> Unit,
+    work: (wanted: () -> Boolean, done: (T) -> Unit) -> Unit,
+): T? =
+    withTimeoutOrNull(timeoutMs) {
+        suspendCancellableCoroutine { next ->
+            post {
+                if (next.isActive) work({ next.isActive }) { if (next.isActive) next.resume(it) }
+            }
+        }
+    }
+
 /** Pintu tunggal ke layanan aksesibilitas. */
 object CameraController {
     private const val PRESS_TIMEOUT_MS = 3_000L
@@ -38,22 +56,24 @@ object CameraController {
     suspend fun read(): ControlMessage.Camera {
         val closed = ControlMessage.Camera(open = false)
         val service = ShutterService.current ?: return closed
-        return await(READ_TIMEOUT_MS, service::read) ?: closed
+        return handOff(READ_TIMEOUT_MS, service::postRead) { _, done -> done(service.read()) } ?: closed
     }
 
     /** Menekan shutter kamera bawaan. Null bila tekanan terkirim, selain itu alasan gagalnya. */
-    suspend fun pressShutter(): String? = press { service, done -> service.pressShutter(shutterPoint, done) }
+    suspend fun pressShutter(): String? = press { service, wanted, done -> service.pressShutter(shutterPoint, wanted, done) }
 
     /** Satu tekanan menuju mode [target]; bisa berupa judul lain bila tujuannya tergeser keluar layar. */
     suspend fun pressMode(target: CameraMode): String? =
-        press { service, done ->
+        press { service, wanted, done ->
             service.pressControl({ profile, controls, seen ->
                 nextModeTitle(controls, seen, readCamera(profile, seen).mode, target)
-            }, done)
+            }, wanted, done)
         }
 
     suspend fun pressLens(lens: String): String? =
-        press { service, done -> service.pressControl({ _, controls, seen -> lensChip(controls, seen, lens) }, done) }
+        press { service, wanted, done ->
+            service.pressControl({ _, controls, seen -> lensChip(controls, seen, lens) }, wanted, done)
+        }
 
     /** Menahan layar tetap menyala lewat overlay; berlaku juga bila layanan baru tersambung belakangan. */
     fun keepScreenOn(on: Boolean) {
@@ -63,16 +83,14 @@ object CameraController {
 
     internal fun onServiceConnected(service: ShutterService) = service.showOverlay(keepOn)
 
-    private suspend fun press(start: (ShutterService, (String?) -> Unit) -> Unit): String? {
+    private suspend fun press(start: (ShutterService, () -> Boolean, (String?) -> Unit) -> Unit): String? {
         val service = ShutterService.current ?: return "accessibility_off"
-        val outcome = await<Outcome>(PRESS_TIMEOUT_MS) { done -> start(service) { done(Outcome(it)) } }
+        val outcome =
+            handOff<Outcome>(PRESS_TIMEOUT_MS, service::postPress) { wanted, done ->
+                start(service, wanted) { done(Outcome(it)) }
+            }
         return if (outcome == null) "timeout" else outcome.failure
     }
-
-    private suspend fun <T : Any> await(
-        timeoutMs: Long,
-        start: ((T) -> Unit) -> Unit,
-    ): T? = withTimeoutOrNull(timeoutMs) { suspendCancellableCoroutine { next -> start { if (next.isActive) next.resume(it) } } }
 
     private class Outcome(
         val failure: String?,
