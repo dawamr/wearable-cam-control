@@ -135,7 +135,7 @@ class ScreenCaptureService : Service() {
         virtualDisplay?.surface = null
         // Menutup stream membebaskan thread pengirim yang tertahan di write().
         runCatching { old.out.close() }
-        old.sender.interrupt()
+        stopSender(old.sender)
         old.cropper.release()
         old.encoder.release()
         old.onClosed()
