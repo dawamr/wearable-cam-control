@@ -216,6 +216,17 @@ class RealPhoneSourceTest {
     }
 
     @Test
+    fun leavingTheAppDropsTheWatchThatWasFound() {
+        granted()
+        doors.single().events.found("Jam")
+        source.dispatch(PhoneAction.Pair)
+
+        source.visible(false)
+
+        assertEquals(null to false, pairing.watchName to pairing.waiting)
+    }
+
+    @Test
     fun aClosedDoorCannotChangeTheScreen() {
         granted()
         source.dispatch(PhoneAction.SearchAgain)

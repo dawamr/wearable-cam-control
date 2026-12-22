@@ -120,12 +120,16 @@ class RealPhoneSource(
         val screen = current.value.screen as? PhoneScreen.Pairing
         val wanted = screen?.code?.takeIf { visible && screen.secondsLeft > 0 }
         if (wanted == doorCode) return
-        door?.close()
+        val closing = door
+        closing?.close()
         door = null
         doorCode = wanted
-        if (wanted == null) return
-        door = openDoor(wanted, events(wanted))
-        if (door == null) effects?.startPairing()
+        if (wanted != null) {
+            door = openDoor(wanted, events(wanted))
+            if (door == null) effects?.startPairing()
+        }
+        // Permintaan yang tadi tampil ikut terputus bersama kanalnya.
+        if (closing != null && screen?.watchName != null) apply(PhoneAction.WatchLost)
     }
 
     /** Kabar dari kanal yang sudah ditutup diabaikan, kecuali pasangan yang sudah jadi. */
