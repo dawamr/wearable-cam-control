@@ -93,7 +93,7 @@ fun ViewfinderScreen(
         } else {
             BottomControls(view, act)
         }
-        ShotOverlay(view.shot, view.cameraOpen)
+        ShotOverlay(view)
     }
 }
 
@@ -227,10 +227,8 @@ private fun Countdown(
 }
 
 @Composable
-private fun ShotOverlay(
-    shot: ShotFeedback?,
-    cameraOpen: Boolean,
-) {
+private fun ShotOverlay(view: Viewfinder) {
+    val shot = view.shot
     val flash = remember { Animatable(0f) }
     LaunchedEffect(shot) {
         if (shot is ShotFeedback.Taken) {
@@ -240,8 +238,8 @@ private fun ShotOverlay(
     }
     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
     // Kamera yang tertutup menjelaskan kegagalan apa pun, jadi hanya itu yang disebut.
-    if (!cameraOpen) {
-        Notice(stringResource(R.string.fail_camera), FoldColors.Amber)
+    if (!view.cameraOpen) {
+        Notice(stringResource(if (view.serviceOff) R.string.fail_service_off else R.string.fail_camera), FoldColors.Amber)
         return
     }
     val message =
@@ -254,6 +252,8 @@ private fun ShotOverlay(
                         FailReason.CAMERA_NOT_FOREGROUND -> R.string.fail_camera
                         FailReason.PRESS_FAILED -> R.string.fail_press
                         FailReason.NOT_CHANGED -> R.string.fail_not_changed
+                        FailReason.SERVICE_OFF -> R.string.fail_service_off
+                        FailReason.CALIBRATING -> R.string.fail_calibrating
                     },
                 )
             is ShotFeedback.Pending, null -> return

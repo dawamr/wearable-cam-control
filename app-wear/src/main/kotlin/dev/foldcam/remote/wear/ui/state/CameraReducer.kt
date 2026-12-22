@@ -27,12 +27,13 @@ private fun Viewfinder.confirmed(
 
 internal fun Viewfinder.read(camera: ControlMessage.Camera): Viewfinder {
     // Kamera yang tidak di depan tidak membuktikan apa pun: yang terakhir dipertahankan.
-    if (!camera.open) return copy(cameraOpen = false, countdown = null)
+    if (!camera.open) return copy(cameraOpen = false, serviceOff = camera.serviceOff, countdown = null)
     val seen = camera.mode.toCapture()
     val labels = camera.lenses.map { "$it×" }
     val selected = camera.lens?.let { "$it×" }
     return copy(
         cameraOpen = true,
+        serviceOff = false,
         mode = seen,
         modes = camera.modes.map { it.toCapture() },
         lenses = labels,

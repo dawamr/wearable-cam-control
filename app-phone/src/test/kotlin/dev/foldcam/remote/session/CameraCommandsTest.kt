@@ -205,4 +205,12 @@ class CameraCommandsTest {
         }
         assertEquals(emptyList<String>(), fake.presses)
     }
+
+    @Test
+    fun aSwitchedOffServiceSaysSoInsteadOfCameraClosed() {
+        val fake = FakeCamera(Camera(open = false, serviceOff = true))
+
+        assertEquals(FailureReason.ACCESSIBILITY_OFF, fake.run(SHOOT))
+        assertEquals(emptyList<String>(), fake.presses)
+    }
 }

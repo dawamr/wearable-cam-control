@@ -12,7 +12,7 @@ enum class TimerSetting(
     S3(seconds = 3),
 }
 
-enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY, PRESS_FAILED, NOT_CHANGED }
+enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY, PRESS_FAILED, NOT_CHANGED, SERVICE_OFF, CALIBRATING }
 
 /** Kontrol yang belum punya fungsi nyata disembunyikan oleh sumber data asli. */
 enum class Feature { TIMER, MODE, LENS }
@@ -67,6 +67,8 @@ data class Viewfinder(
     val shotCount: Int = 0,
     val features: Set<Feature> = Feature.entries.toSet(),
     val cameraOpen: Boolean = true,
+    /** Kamera tidak terbaca karena aksesibilitas FoldCam di HP mati. */
+    val serviceOff: Boolean = false,
 ) {
     private val asked get() = (shot as? ShotFeedback.Pending)?.request
 

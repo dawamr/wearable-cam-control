@@ -14,6 +14,7 @@ val watchScenes: Map<String, WatchUiState> =
         "recording" to WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42)),
         "camera-closed" to
             WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42, cameraOpen = false)),
+        "service-off" to WatchUiState.Ready(defaultViewfinder.copy(cameraOpen = false, serviceOff = true)),
         "other-mode" to WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.OTHER)),
         "ambient" to WatchUiState.Ready(defaultViewfinder.copy(ambient = true)),
         "unpaired" to WatchUiState.Unpaired,

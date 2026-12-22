@@ -35,7 +35,7 @@ class CameraCommands(
         command: ControlMessage.Command,
     ): String? =
         if (!now.open) {
-            FailureReason.CAMERA_NOT_FOREGROUND
+            if (now.serviceOff) FailureReason.ACCESSIBILITY_OFF else FailureReason.CAMERA_NOT_FOREGROUND
         } else {
             when (command) {
                 is ControlMessage.Shutter -> shoot(now)

@@ -141,6 +141,8 @@ sealed interface ControlMessage {
         val lenses: List<String> = emptyList(),
         val lens: String? = null,
         val recordingSeconds: Int? = null,
+        /** Layanan aksesibilitas FoldCam mati: tidak terbaca, dan yang harus dibuka bukan kameranya. */
+        val serviceOff: Boolean = false,
     ) : ControlMessage
 
     @Serializable
@@ -165,6 +167,7 @@ object FailureReason {
     const val NOT_CONFIRMED = "not_confirmed"
     const val NOT_FOUND = "not_found"
     const val CALIBRATING = "calibrating"
+    const val ACCESSIBILITY_OFF = "accessibility_off"
 }
 
 enum class Channel { CONTROL, VIDEO }

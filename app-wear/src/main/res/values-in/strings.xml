@@ -15,6 +15,8 @@
     <string name="mode_portrait">Potret</string>
     <string name="shot_taken">Terpotret</string>
     <string name="fail_camera">Buka kamera di HP</string>
+    <string name="fail_service_off">Nyalakan aksesibilitas FoldCam di HP</string>
+    <string name="fail_calibrating">Selesaikan kalibrasi di HP</string>
     <string name="fail_no_reply">HP tidak membalas</string>
     <string name="tap_to_cancel">Tap untuk batal</string>
     <string name="unpaired_title">Belum dipasangkan</string>

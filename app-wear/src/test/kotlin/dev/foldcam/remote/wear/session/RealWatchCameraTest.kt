@@ -11,6 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -152,5 +153,34 @@ class RealWatchCameraTest : RealWatchSourceFixture() {
             assertEquals(2, links.size)
             assertEquals(TimerSetting.S3, source.view.timer)
             assertEquals(12, source.view.recordingSeconds)
+        }
+
+    @Test
+    fun aSwitchedOffAccessibilityServiceIsToldApartFromAClosedCamera() =
+        runTest {
+            val source = source()
+
+            says(ControlMessage.Camera(open = false, serviceOff = true))
+            assertFalse(source.view.cameraOpen)
+            assertTrue(source.view.serviceOff)
+
+            says(ControlMessage.Camera(open = false))
+            assertFalse(source.view.serviceOff)
+            says(camera())
+            assertTrue(source.view.cameraOpen)
+        }
+
+    @Test
+    fun calibrationAndAccessibilityRefusalsHaveTheirOwnReason() =
+        runTest {
+            val source = source()
+            says(camera())
+
+            source.shoot()
+            says(ControlMessage.CommandFailed("id0", "calibrating"))
+            assertEquals(ShotFeedback.Failed(1, FailReason.CALIBRATING), source.view.shot)
+            source.shoot()
+            says(ControlMessage.CommandFailed("id1", "accessibility_off"))
+            assertEquals(ShotFeedback.Failed(2, FailReason.SERVICE_OFF), source.view.shot)
         }
 }

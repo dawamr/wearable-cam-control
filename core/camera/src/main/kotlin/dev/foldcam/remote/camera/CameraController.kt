@@ -2,6 +2,7 @@ package dev.foldcam.remote.camera
 
 import dev.foldcam.remote.protocol.CameraMode
 import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.protocol.FailureReason
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -54,9 +55,9 @@ object CameraController {
 
     /** Keadaan kamera sekarang; `open = false` bila layanan mati atau tidak menjawab. */
     suspend fun read(): ControlMessage.Camera {
-        val closed = ControlMessage.Camera(open = false)
-        val service = ShutterService.current ?: return closed
-        return handOff(READ_TIMEOUT_MS, service::postRead) { _, done -> done(service.read()) } ?: closed
+        val service = ShutterService.current ?: return ControlMessage.Camera(open = false, serviceOff = true)
+        return handOff(READ_TIMEOUT_MS, service::postRead) { _, done -> done(service.read()) }
+            ?: ControlMessage.Camera(open = false)
     }
 
     /** Menekan shutter kamera bawaan. Null bila tekanan terkirim, selain itu alasan gagalnya. */
@@ -84,7 +85,7 @@ object CameraController {
     internal fun onServiceConnected(service: ShutterService) = service.showOverlay(keepOn)
 
     private suspend fun press(start: (ShutterService, () -> Boolean, (String?) -> Unit) -> Unit): String? {
-        val service = ShutterService.current ?: return "accessibility_off"
+        val service = ShutterService.current ?: return FailureReason.ACCESSIBILITY_OFF
         val outcome =
             handOff<Outcome>(PRESS_TIMEOUT_MS, service::postPress) { wanted, done ->
                 start(service, wanted) { done(Outcome(it)) }

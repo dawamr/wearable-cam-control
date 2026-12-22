@@ -69,8 +69,8 @@ class CameraProfileTest {
     }
 
     @Test
-    fun readingWithoutTheServiceSaysClosed() {
-        assertEquals(ControlMessage.Camera(open = false), runBlocking { CameraController.read() })
+    fun readingWithoutTheServiceSaysTheServiceIsOff() {
+        assertEquals(ControlMessage.Camera(open = false, serviceOff = true), runBlocking { CameraController.read() })
     }
 
     @Test

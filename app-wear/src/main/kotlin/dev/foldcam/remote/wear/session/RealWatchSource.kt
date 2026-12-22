@@ -259,6 +259,8 @@ private fun String.toFailReason() =
     when (this) {
         FailureReason.CAMERA_NOT_FOREGROUND -> FailReason.CAMERA_NOT_FOREGROUND
         FailureReason.TIMEOUT -> FailReason.NO_REPLY
+        FailureReason.ACCESSIBILITY_OFF -> FailReason.SERVICE_OFF
+        FailureReason.CALIBRATING -> FailReason.CALIBRATING
         FailureReason.WRONG_MODE, FailureReason.NOT_CONFIRMED, FailureReason.NOT_FOUND -> FailReason.NOT_CHANGED
         else -> FailReason.PRESS_FAILED
     }
