@@ -1,5 +1,7 @@
 package dev.foldcam.remote.camera
 
+import dev.foldcam.remote.protocol.CameraMode
+import dev.foldcam.remote.protocol.ControlMessage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,5 +56,16 @@ class CameraProfileTest {
     fun pressingWithoutTheAccessibilityServiceSaysSo() {
         assertFalse(CameraController.available)
         assertEquals("accessibility_off", runBlocking { CameraController.pressShutter() })
+    }
+
+    @Test
+    fun readingWithoutTheServiceSaysClosed() {
+        assertEquals(ControlMessage.Camera(open = false), runBlocking { CameraController.read() })
+    }
+
+    @Test
+    fun pressingModeOrLensWithoutTheServiceSaysSo() {
+        assertEquals("accessibility_off", runBlocking { CameraController.pressMode(CameraMode.VIDEO) })
+        assertEquals("accessibility_off", runBlocking { CameraController.pressLens("0.5") })
     }
 }
