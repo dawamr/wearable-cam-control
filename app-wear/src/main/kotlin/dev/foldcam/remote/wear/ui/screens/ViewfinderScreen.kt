@@ -254,6 +254,7 @@ private fun ShotOverlay(view: Viewfinder) {
                         FailReason.NOT_CHANGED -> R.string.fail_not_changed
                         FailReason.SERVICE_OFF -> R.string.fail_service_off
                         FailReason.CALIBRATING -> R.string.fail_calibrating
+                        FailReason.COVERED -> R.string.fail_covered
                     },
                 )
             is ShotFeedback.Pending, null -> return

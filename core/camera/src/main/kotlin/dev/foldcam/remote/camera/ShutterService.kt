@@ -91,10 +91,13 @@ class ShutterService : AccessibilityService() {
         // Mencari di layar bisa lama; diperiksa lagi tepat sebelum menekan.
         if (wanted()) {
             when {
-                calibrated != null -> tap(calibrated.first, calibrated.second, main, onResult)
+                calibrated != null -> tap(root.windowId, calibrated, main, onResult)
                 shutter != null -> press(shutter, profile, main, onResult)
-                else ->
-                    tap(window.left + window.width * profile.fallbackX, window.top + window.height * profile.fallbackY, main, onResult)
+                else -> {
+                    val x = window.left + window.width * profile.fallbackX
+                    val y = window.top + window.height * profile.fallbackY
+                    tap(root.windowId, x to y, main, onResult)
+                }
             }
         }
     }

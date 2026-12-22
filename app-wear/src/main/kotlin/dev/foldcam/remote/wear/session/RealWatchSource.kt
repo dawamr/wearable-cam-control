@@ -261,6 +261,7 @@ private fun String.toFailReason() =
         FailureReason.TIMEOUT -> FailReason.NO_REPLY
         FailureReason.ACCESSIBILITY_OFF -> FailReason.SERVICE_OFF
         FailureReason.CALIBRATING -> FailReason.CALIBRATING
+        FailureReason.COVERED -> FailReason.COVERED
         FailureReason.WRONG_MODE, FailureReason.NOT_CONFIRMED, FailureReason.NOT_FOUND -> FailReason.NOT_CHANGED
         else -> FailReason.PRESS_FAILED
     }

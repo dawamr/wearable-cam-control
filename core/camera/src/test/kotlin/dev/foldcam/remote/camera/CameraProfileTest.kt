@@ -44,6 +44,8 @@ class CameraProfileTest {
 
         assertTrue("flagReportViewIds" in flags)
         assertTrue("flagIncludeNotImportantViews" in flags)
+        // Untuk tahu apakah ada jendela lain di atas titik yang mau disentuh.
+        assertTrue("flagRetrieveInteractiveWindows" in flags)
     }
 
     @Test

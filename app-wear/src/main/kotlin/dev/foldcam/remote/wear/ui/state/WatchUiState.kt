@@ -12,7 +12,7 @@ enum class TimerSetting(
     S3(seconds = 3),
 }
 
-enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY, PRESS_FAILED, NOT_CHANGED, SERVICE_OFF, CALIBRATING }
+enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY, PRESS_FAILED, NOT_CHANGED, SERVICE_OFF, CALIBRATING, COVERED }
 
 /** Kontrol yang belum punya fungsi nyata disembunyikan oleh sumber data asli. */
 enum class Feature { TIMER, MODE, LENS }

@@ -183,4 +183,16 @@ class RealWatchCameraTest : RealWatchSourceFixture() {
             says(ControlMessage.CommandFailed("id1", "accessibility_off"))
             assertEquals(ShotFeedback.Failed(2, FailReason.SERVICE_OFF), source.view.shot)
         }
+
+    @Test
+    fun aCoveredCameraHasItsOwnReason() =
+        runTest {
+            val source = source()
+            says(camera())
+
+            source.shoot()
+            says(ControlMessage.CommandFailed("id0", "covered"))
+
+            assertEquals(ShotFeedback.Failed(1, FailReason.COVERED), source.view.shot)
+        }
 }
