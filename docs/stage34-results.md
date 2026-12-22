@@ -51,3 +51,5 @@ Satu ketukan rekam dari jam tidak menghasilkan apa-apa: tidak ada berkas video d
 ## Zoom chips
 
 Sesudah kamera Flyme diam sekitar 1 menit, panel zoom menyusut menjadi chip terpilih saja (`1x`). Selama 15 detik pertama sesudah dibuka, sesudah ganti mode, dan sesudah kembali dari home, ketiganya ada. Jam hanya menampilkan lensa yang terbaca, jadi dalam keadaan menyusut chip tampil tetapi tidak bisa ditekan (`bd`: lihat issue zoom chips). Apa yang memunculkannya lagi belum pasti: satu ketukan di preview tidak langsung memunculkan, dan pengamatan sesudahnya tercampur dengan HP yang sedang dipakai.
+
+2026-12-23: penyusutan tidak muncul lagi di Meizu (lihat `docs/ui-polish-results.md`).

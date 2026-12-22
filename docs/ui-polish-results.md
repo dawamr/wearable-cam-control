@@ -4,26 +4,39 @@
 
 ## Pemeriksaan tanpa perangkat
 
-`testDebugUnitTest :shared:protocol:test assembleDebug ktlintCheck detekt lintDebug` lulus, 304 tes tanpa gagal. Peringatan lint baru: `StateRing` menaruh `modifier` bukan sebagai parameter opsional pertama (urutan mengikuti rencana), dan `timer_label_on` disarankan menjadi plural.
+`testDebugUnitTest :shared:protocol:test assembleDebug ktlintCheck detekt lintDebug` lulus, 307 tes tanpa gagal. Peringatan lint baru: `StateRing` menaruh `modifier` bukan sebagai parameter opsional pertama (urutan mengikuti rencana), dan `timer_label_on` disarankan menjadi plural.
 
-## Uji di perangkat: belum dilakukan
+## Uji di perangkat (2026-12-23)
 
-Meizu terkunci dan jam tidak tersambung saat pekerjaan selesai, dan mesin ini tidak punya emulator. Tidak ada satu layar pun yang sudah dilihat di perangkat, dan tidak ada syarat di bawah yang sudah diamati.
+Meizu 20 Infinity (Android 14) dan SM-L300 (Android 16). Layar diperiksa dengan data palsu; perilaku diperiksa dengan kamera Flyme sungguhan, lewat jumlah berkas di DCIM, teks layar jam, dan waktu tampil frame di jam. Kamera tidak pernah ditangkap sebagai gambar.
 
-| Yang harus diperiksa | Hasil |
+| Yang diperiksa | Hasil |
 |---|---|
-| Semua scene jam di SM-L300, Indonesia dan Inggris, dipotong bulat | Belum diuji |
-| Semua scene HP di Meizu, Indonesia dan Inggris, sekali lagi dengan font terbesar | Belum diuji |
-| Foto, timer 3 detik dan batal, rekam dan stop satu ketukan, dua panah mode, geser, zoom | Belum diuji |
-| Zoom sesudah kamera diam 2 menit: berganti, atau jam mengatakan tidak tersedia | Belum diuji |
-| Kamera ditutup dan aksesibilitas dimatikan: pesan dalam 2 detik tanpa tombol; membuka lagi memunculkannya | Belum diuji |
-| Bluetooth dimatikan dan dinyalakan saat pairing; layar jam tetap menyala selama kode tampil | Belum diuji |
-| Lupakan jam saat sesi berjalan: ditanya dulu, sesi berakhir, rekaman di HP jalan terus | Belum diuji |
-| "Buka kamera" dari panel HP selagi sesi berjalan | Belum diuji |
-| Preview ≥20 fps Wi-Fi dan ≥10 fps Bluetooth, diam dan merekam | Belum diuji |
-| Apa yang membuka panel zoom Meizu yang menyusut (Task 1) | Belum diuji; `revealByChip = false` |
+| Semua scene jam, Indonesia, Inggris, dan font 1,3, dipotong bulat | Lulus, tidak ada yang terpotong, termasuk `REC 00:42` dan "Phone 15%" |
+| Semua scene HP, Indonesia, Inggris, dan font terbesar (Flyme membatasi di 1,18) | Lulus. Label "debug" menimpa ujung garis langkah onboarding, hanya di build debug |
+| Foto; timer 3 detik lalu batal; timer sampai selesai | Lulus: satu foto, tidak ada foto, satu foto |
+| Rekam dan stop satu ketukan | Lulus: `REC` berjalan, satu video tersimpan |
+| Dua panah mode, geser kiri dan kanan | Lulus (Foto ↔ Video) |
+| Zoom, juga sesudah 2 menit tidak disentuh | Lulus: 1× → 2× → 0,5× → 1× |
+| Kamera ditutup | Lulus: "Open the camera on the phone" tanpa kontrol pada pembacaan pertama (3,0 detik termasuk waktu baca) |
+| Kamera Flyme menutup sendiri sekitar 2,5 menit sesudah sentuhan terakhir | Jam mengatakannya dengan benar |
+| Bluetooth mati lalu nyala di layar pairing | Lulus: layar mengikuti tanpa disentuh |
+| Layar jam tetap menyala selama kode tampil | Lulus (melewati batas 15 detik) |
+| Bluetooth mati lalu nyala saat sesi, lalu aplikasi jam dimulai ulang | Lulus: jam tersambung lagi lewat Bluetooth lalu pindah ke Wi-Fi |
+| "Hubungkan lagi" selagi jam mencoba sendiri | Membuka pencarian pairing; tidak terbukti ketukan jatuh tepat di tengah percobaan |
+| Lupakan jam, tanpa dan dengan sesi | Lulus: bertanya dulu, Batal mempertahankan, sesi berakhir. Jam menulis "Lost the link", bukan "Session ended" (`foldcam-zam`) |
+| "Buka kamera" dari panel HP selagi sesi | Lulus sesudah diperbaiki (di bawah) |
+| Preview | Wi-Fi 22–24 fps diam, 25 fps merekam |
+| Panel zoom Meizu yang menyusut (Task 1) | Tidak muncul lagi (diam 2 menit, 90 detik sesudah ganti lensa, 100 detik sesudah ketukan fokus), jadi ketukan untuk membukanya belum bisa dicoba; `revealByChip = false` |
+| Aksesibilitas dimatikan saat sesi | Belum teramati: jam sedang berhenti mencoba saat dimatikan |
+| Preview Bluetooth ≥10 fps | Belum diuji: memaksa Bluetooth berarti mematikan Wi-Fi, yang memutus adb |
+| Rekaman jalan terus saat jam dilupakan | Tidak bisa diamati: kamera Flyme menghentikan rekaman sendiri begitu tertutup aplikasi lain, termasuk panel FoldCam |
 
-Sampai panel zoom diperiksa, lensa yang tersembunyi dijawab "Zoom tidak tersedia sekarang" tanpa mencoba membuka panelnya.
+Jam berhenti mencoba menyambung sekitar 2 menit sesudah dibuka bila sesi belum dimulai; sesudah itu perlu "Hubungkan lagi".
+
+### Ditemukan di perangkat dan diperbaiki
+
+Intent kamera bawaan memunculkan pemilih "Open with" di Meizu yang juga memasang LMC8.4, dan kamera itu tidak bisa dikendalikan dari jam. "Buka kamera" sekarang mencoba paket kamera yang dikenal FoldCam lebih dulu (`CameraApp.kt`). Saat pertama kali, Flyme meminta izin FoldCam membuka kamera.
 
 ## Perubahan yang perlu diperhatikan saat menguji
 
@@ -32,7 +45,7 @@ Sampai panel zoom diperiksa, lensa yang tersembunyi dijawab "Zoom tidak tersedia
 
 ## Hasil review kode
 
-Diperbaiki sesudah review (belum dilihat di perangkat; tidak ada tes JVM yang bisa menunjukkannya):
+Diperbaiki sesudah review (tidak ada tes JVM yang bisa menunjukkannya; hasil di perangkat ada di tabel di atas):
 
 | Temuan | Perbaikan | Yang harus dicek di perangkat |
 |---|---|---|
