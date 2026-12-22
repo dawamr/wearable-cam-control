@@ -53,6 +53,8 @@ class SpikeActivity : ComponentActivity() {
                         Text(if (running) "Sesi berjalan" else "Sesi mati")
                         Text("Alamat HP: ${wifiAddress() ?: "Wi-Fi tidak tersambung"}")
                         Button(onClick = ::askForConsent, enabled = !running) { Text("Mulai sesi") }
+                        // Sementara: membuktikan apakah pengecualian baterai bawaan cukup di Meizu.
+                        Button(onClick = ::askBatteryExemption) { Text("Izinkan berjalan di latar") }
                         Button(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
                             Text("Buka setelan Accessibility")
                         }
@@ -63,6 +65,12 @@ class SpikeActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun askBatteryExemption() {
+        val uri = android.net.Uri.parse("package:$packageName")
+        startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, uri))
     }
 
     private fun wifiAddress(): String? =
