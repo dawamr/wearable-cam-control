@@ -6,7 +6,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 
-const val PROTOCOL_VERSION = 1
+const val PROTOCOL_VERSION = 2
 
 data class FrameHeader(
     val sequence: Int,

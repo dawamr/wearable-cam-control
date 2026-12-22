@@ -19,7 +19,7 @@ class ControlMessageTest {
     fun everyMessageSurvivesARoundTrip() {
         val messages =
             listOf(
-                ControlMessage.Hello(1, "token"),
+                ControlMessage.Hello(PROTOCOL_VERSION, "token"),
                 ControlMessage.Shutter("a1"),
                 ControlMessage.ShotOk("a1"),
                 ControlMessage.ShotFailed("a1", "camera_not_foreground"),
@@ -42,12 +42,30 @@ class ControlMessageTest {
 
     @Test
     fun helloIsValidOnlyWithMatchingVersionAndToken() {
-        assertTrue(isValidHello(ControlMessage.Hello(1, "secret"), "secret"))
-        assertFalse(isValidHello(ControlMessage.Hello(1, "other"), "secret"))
-        assertFalse(isValidHello(ControlMessage.Hello(2, "secret"), "secret"))
+        assertTrue(isValidHello(ControlMessage.Hello(2, "secret"), "secret"))
+        assertFalse(isValidHello(ControlMessage.Hello(2, "other"), "secret"))
+        assertFalse(isValidHello(ControlMessage.Hello(3, "secret"), "secret"))
         assertFalse(isValidHello(ControlMessage.Shutter("secret"), "secret"))
         assertFalse(isValidHello(null, "secret"))
-        assertFalse(isValidHello(ControlMessage.Hello(1, ""), ""))
+        assertFalse(isValidHello(ControlMessage.Hello(2, ""), ""))
+    }
+
+    @Test
+    fun helloOfVersionOneIsRejected() {
+        assertFalse(isValidHello(ControlMessage.Hello(1, "secret"), "secret"))
+    }
+
+    @Test
+    fun welcomeAndStatusRoundTrip() {
+        val messages =
+            listOf(
+                ControlMessage.Welcome("192.168.1.2"),
+                ControlMessage.Welcome(null),
+                ControlMessage.Status(batteryPercent = 80),
+            )
+        for (message in messages) {
+            assertEquals(message, ControlCodec.decode(ControlCodec.encode(message)))
+        }
     }
 
     @Test

@@ -4,6 +4,7 @@ import java.util.UUID
 
 object Endpoints {
     const val VIDEO_TCP_PORT = 47800
+    const val CONTROL_TCP_PORT = 47801
     val CONTROL_UUID: UUID = UUID.fromString("6f1d0f3e-8a52-4c47-9c1b-2f0e7a51c001")
     val VIDEO_UUID: UUID = UUID.fromString("6f1d0f3e-8a52-4c47-9c1b-2f0e7a51c002")
 }

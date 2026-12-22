@@ -2,6 +2,7 @@ package dev.foldcam.remote.spike
 
 import dev.foldcam.remote.protocol.ControlCodec
 import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.protocol.PROTOCOL_VERSION
 import org.junit.After
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -20,7 +21,7 @@ class LinkServerTest {
         val closed = CountDownLatch(1)
         val connection =
             Connection(
-                ByteArrayInputStream((ControlCodec.encode(ControlMessage.Hello(1, token)) + "\n").toByteArray()),
+                ByteArrayInputStream((ControlCodec.encode(ControlMessage.Hello(PROTOCOL_VERSION, token)) + "\n").toByteArray()),
                 ByteArrayOutputStream(),
             ) { closed.countDown() }
 

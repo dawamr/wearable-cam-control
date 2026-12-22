@@ -17,6 +17,19 @@ sealed interface ControlMessage {
         val token: String,
     ) : ControlMessage
 
+    /** Balasan HP untuk hello di kanal kontrol; [host] adalah alamat Wi-Fi HP, null bila tidak ada. */
+    @Serializable
+    @SerialName("welcome")
+    data class Welcome(
+        val host: String?,
+    ) : ControlMessage
+
+    @Serializable
+    @SerialName("status")
+    data class Status(
+        val batteryPercent: Int,
+    ) : ControlMessage
+
     @Serializable
     @SerialName("shutter")
     data class Shutter(
