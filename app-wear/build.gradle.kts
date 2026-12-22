@@ -50,6 +50,10 @@ kotlin {
 
 dependencies {
     implementation(project(":shared:protocol"))
+    implementation(project(":shared:design"))
+    implementation(libs.lifecycle.viewmodel)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.coroutines.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.wear.compose.material3)
@@ -57,4 +61,5 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     testImplementation(libs.junit4)
+    testImplementation(libs.coroutines.test)
 }
