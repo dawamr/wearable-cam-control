@@ -150,7 +150,7 @@ private fun WatchScreen(
             if ((state as? WatchUiState.Ready)?.view?.ambient != true) preview()
             when (state) {
                 is WatchUiState.Ready -> ViewfinderScreen(state.view, act, onOpenScenes)
-                is WatchUiState.Disconnected -> DisconnectedScreen(state.problem) { act(WatchAction.Reconnect) }
+                is WatchUiState.Disconnected -> DisconnectedScreen(state.problem, state.shotUnconfirmed) { act(WatchAction.Reconnect) }
                 else -> Unit
             }
         }

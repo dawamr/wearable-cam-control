@@ -71,6 +71,8 @@ sealed interface WatchUiState {
     data class Disconnected(
         val last: Viewfinder,
         val problem: LinkProblem = LinkProblem.LINK_LOST,
+        /** Sambungan putus saat menunggu hasil jepretan: foto bisa jadi terambil, bisa tidak. */
+        val shotUnconfirmed: Boolean = false,
     ) : WatchUiState
 }
 

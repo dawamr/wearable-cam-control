@@ -5,12 +5,18 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.os.BatteryManager
 import android.os.IBinder
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dev.foldcam.remote.BuildConfig
 import dev.foldcam.remote.R
@@ -30,6 +36,21 @@ class SessionService : Service() {
     private var links: PhoneLinks? = null
     private var rate: Thread? = null
 
+    // Jam selalu memulai lewat Bluetooth, dan pendengar mati begitu Bluetooth dimatikan.
+    private val bluetooth =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                    BluetoothAdapter.STATE_ON -> links?.restartBluetooth()
+                    BluetoothAdapter.STATE_OFF ->
+                        Toast.makeText(context, R.string.bluetooth_off, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(
@@ -46,7 +67,7 @@ class SessionService : Service() {
 
     private fun begin(intent: Intent) {
         startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        val data = intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+        val data = IntentCompat.getParcelableExtra(intent, EXTRA_DATA, Intent::class.java)
         val projection =
             data?.let {
                 getSystemService(MediaProjectionManager::class.java).getMediaProjection(intent.getIntExtra(EXTRA_RESULT, 0), it)
@@ -66,6 +87,12 @@ class SessionService : Service() {
             }
         doors.start(screen::serve, control::serve)
         links = doors
+        ContextCompat.registerReceiver(
+            this,
+            bluetooth,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         rate =
             thread(name = "foldcam-rate", isDaemon = true) {
                 try {
@@ -83,6 +110,7 @@ class SessionService : Service() {
         getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
     override fun onDestroy() {
+        if (links != null) unregisterReceiver(bluetooth)
         rate?.interrupt()
         links?.close()
         share?.close()

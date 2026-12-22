@@ -125,6 +125,7 @@ class RealWatchSourceTest {
             source.shoot()
 
             links.single().events.lost()
+            assertTrue((source.state.value as WatchUiState.Disconnected).shotUnconfirmed)
             source.dispatch(WatchAction.Reconnect)
             advanceTimeBy(5_000)
 
@@ -160,5 +161,22 @@ class RealWatchSourceTest {
                 .forEach(source::dispatch)
 
             assertEquals(before, source.view)
+        }
+
+    // HP mengirim status tiap 10 s; sambungan yang mati diam-diam tidak pernah memberi tahu.
+    @Test
+    fun silentLinkIsDropped() =
+        runTest {
+            val source = source()
+            repeat(4) {
+                advanceTimeBy(10_000)
+                links.single().events.message(ControlMessage.Status(50))
+            }
+            assertTrue(source.state.value is WatchUiState.Ready)
+
+            advanceTimeBy(25_100)
+
+            assertEquals(LinkProblem.LINK_LOST, (source.state.value as WatchUiState.Disconnected).problem)
+            assertTrue(links.single().closed)
         }
 }

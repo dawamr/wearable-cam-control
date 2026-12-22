@@ -11,6 +11,7 @@ Wiring stage 1 is in: the v0.1 UI runs on the real preview and shutter (phone `s
 ./scripts/gw testDebugUnitTest :shared:protocol:test                 # all unit tests
 ./scripts/gw :shared:protocol:test --tests '*FrameCodecTest'         # one test class
 ./scripts/gw ktlintCheck detekt --max-workers=1 --no-parallel        # lint (parallel ktlint workers crashed with SIGSEGV)
+./scripts/gw lintDebug                                                # Android lint: API level and resource errors
 ```
 
 In debug builds, open any UI state on fake data with `--es scene <name>` on `.ui.MainActivity` (watch: `.wear.ui.MainActivity`). `:shared:design` holds colors and sizes. The phone app uses Hilt; `kotlin-metadata-jvm` is on the processor path because Hilt 2.61 cannot read Kotlin 2.5 metadata by itself.

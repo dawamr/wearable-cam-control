@@ -55,7 +55,10 @@ private fun reduceReady(
     val view = state.view
     return when (action) {
         WatchAction.LinkLost ->
-            WatchUiState.Disconnected(view.copy(countdown = null, recordingSeconds = null, shot = null))
+            WatchUiState.Disconnected(
+                view.copy(countdown = null, recordingSeconds = null, shot = null),
+                shotUnconfirmed = view.shot is ShotFeedback.Pending,
+            )
         WatchAction.Shutter -> WatchUiState.Ready(view.shutter())
         WatchAction.CancelCountdown -> WatchUiState.Ready(view.copy(countdown = null))
         WatchAction.Tick -> WatchUiState.Ready(view.tick())

@@ -28,4 +28,5 @@
     <string name="disconnected_failed">Could not reach the phone</string>
     <string name="reconnect">Reconnect</string>
     <string name="fail_press">Shutter failed</string>
+    <string name="shot_unconfirmed">Photo may not have been taken</string>
 </resources>

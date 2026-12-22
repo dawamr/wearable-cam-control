@@ -28,4 +28,5 @@
     <string name="disconnected_failed">Tidak bisa menghubungi HP</string>
     <string name="reconnect">Hubungkan lagi</string>
     <string name="fail_press">Shutter gagal</string>
+    <string name="shot_unconfirmed">Foto belum tentu terambil</string>
 </resources>

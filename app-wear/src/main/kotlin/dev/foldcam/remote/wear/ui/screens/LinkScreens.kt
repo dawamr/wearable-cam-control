@@ -126,6 +126,7 @@ fun ConnectingScreen(transport: TransportKind) {
 @Composable
 fun DisconnectedScreen(
     problem: LinkProblem,
+    shotUnconfirmed: Boolean,
     onReconnect: () -> Unit,
 ) {
     val host = LocalView.current
@@ -143,6 +144,7 @@ fun DisconnectedScreen(
                 if (problem == LinkProblem.LINK_LOST) R.string.disconnected_body else R.string.disconnected_failed,
             ),
         )
+        if (shotUnconfirmed) Body(stringResource(R.string.shot_unconfirmed))
         ActionButton(stringResource(R.string.reconnect), true, onReconnect)
     }
 }

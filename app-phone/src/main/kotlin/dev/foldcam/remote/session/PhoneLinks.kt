@@ -27,6 +27,8 @@ internal class PhoneLinks(
 ) : Closeable {
     private val open = mutableListOf<Closeable>()
     private var tcpVideo = false
+    private val radio = mutableListOf<Closeable>()
+    private var openBluetooth: () -> Unit = {}
 
     fun start(
         video: (VideoProfile, Connection) -> Unit,
@@ -34,8 +36,17 @@ internal class PhoneLinks(
     ) {
         tcpVideo = tcp(Endpoints.VIDEO_TCP_PORT) { video(VideoProfile.WIFI, it) }
         tcp(Endpoints.CONTROL_TCP_PORT, control)
-        bluetooth("FoldCam-video", Endpoints.VIDEO_UUID) { video(VideoProfile.BLUETOOTH, it) }
-        bluetooth("FoldCam-control", Endpoints.CONTROL_UUID, control)
+        openBluetooth = {
+            bluetooth("FoldCam-video", Endpoints.VIDEO_UUID) { video(VideoProfile.BLUETOOTH, it) }
+            bluetooth("FoldCam-control", Endpoints.CONTROL_UUID, control)
+        }
+        openBluetooth()
+    }
+
+    /** Dipanggil saat Bluetooth menyala lagi. */
+    fun restartBluetooth() {
+        radio.closeAll()
+        openBluetooth()
     }
 
     /** Alamat yang diberikan ke jam; null berarti hanya Bluetooth. */
@@ -71,7 +82,7 @@ internal class PhoneLinks(
             client.soTimeout = HELLO_TIMEOUT_MS
             Connection(client.getInputStream(), client.getOutputStream(), { client.soTimeout = 0 }) { client.close() }
         }
-        serveOn(accept, serve) { socket.close() }
+        open += serveOn(accept, serve) { socket.close() }
         return true
     }
 
@@ -94,24 +105,28 @@ internal class PhoneLinks(
             val client = socket.accept()
             Connection(client.inputStream, client.outputStream) { client.close() }
         }
-        serveOn(accept, serve) { socket.close() }
+        radio += serveOn(accept, serve) { socket.close() }
     }
 
     private fun serveOn(
         accept: () -> Connection,
         serve: (Connection) -> Unit,
         closeSocket: () -> Unit,
-    ) {
+    ): Closeable {
         val server = LinkServer(accept, token, serve).also { it.start() }
-        open +=
-            Closeable {
-                server.stop()
-                closeSocket()
-            }
+        return Closeable {
+            server.stop()
+            closeSocket()
+        }
+    }
+
+    private fun MutableList<Closeable>.closeAll() {
+        forEach { runCatching { it.close() } }
+        clear()
     }
 
     override fun close() {
-        open.forEach { runCatching { it.close() } }
-        open.clear()
+        open.closeAll()
+        radio.closeAll()
     }
 }

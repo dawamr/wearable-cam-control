@@ -37,7 +37,8 @@ class VideoReceiver(
     private val finished = AtomicBoolean()
     private var decoder: FrameDecoder? = null
     private var needsKeyframe = true
-    private val receiver = thread(name = "foldcam-receive") { receive() }
+
+    // Penerima bisa selesai seketika dan memakai ticker, jadi ticker dibuat lebih dulu.
     private val ticker =
         thread(name = "foldcam-fps", isDaemon = true) {
             try {
@@ -49,6 +50,8 @@ class VideoReceiver(
                 // Penerima selesai.
             }
         }
+
+    private val receiver = thread(name = "foldcam-receive") { receive() }
 
     /** Kembali setelah decoder lama dilepas, jadi aman dipanggil dari surfaceDestroyed. */
     fun setSurface(surface: Surface?) {

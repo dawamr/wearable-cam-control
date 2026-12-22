@@ -1,5 +1,8 @@
 package dev.foldcam.remote.ui
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.projection.MediaProjectionConfig
@@ -86,9 +89,23 @@ class MainActivity :
             if (result.resultCode == RESULT_OK && data != null) SessionService.start(this, result.resultCode, data)
         }
 
+    private val enableBluetooth =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) askCapture()
+        }
+
     override fun grant(step: Step) = permissions.grant(step)
 
+    /** Jam memulai lewat Bluetooth, jadi nyalakan dulu sebelum meminta rekam layar. */
     override fun startSession() {
+        if (getSystemService(BluetoothManager::class.java).adapter.isEnabled) {
+            askCapture()
+        } else {
+            enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        }
+    }
+
+    private fun askCapture() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         // API 34+: hanya "seluruh layar", karena mode satu aplikasi menyembunyikan preview kamera.
         val intent =

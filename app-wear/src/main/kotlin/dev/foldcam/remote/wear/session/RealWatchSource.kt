@@ -13,6 +13,7 @@ import dev.foldcam.remote.wear.ui.state.WatchUiState
 import dev.foldcam.remote.wear.ui.state.reduce
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,9 @@ import java.io.IOException
 
 private const val REPLY_TIMEOUT_MS = 3_000L
 private const val FEEDBACK_MS = 1_500L
+
+/** HP mengirim status tiap 10 s; diam lebih lama dari ini berarti sambungan mati. */
+private const val SILENCE_MS = 25_000L
 
 private val blank =
     Viewfinder(
@@ -128,7 +132,26 @@ class RealWatchSource(
                 scope.launch { if (link === source) block() }
             }
 
-            override fun message(message: ControlMessage) = onMain { receive(message) }
+            private var silence: Job? = null
+
+            init {
+                heard()
+            }
+
+            private fun heard() {
+                silence?.cancel()
+                silence =
+                    scope.launch {
+                        delay(SILENCE_MS)
+                        lost()
+                    }
+            }
+
+            override fun message(message: ControlMessage) =
+                onMain {
+                    heard()
+                    receive(message)
+                }
 
             override fun fps(value: Int) = onMain { apply(WatchAction.Stats(fps = value)) }
 
