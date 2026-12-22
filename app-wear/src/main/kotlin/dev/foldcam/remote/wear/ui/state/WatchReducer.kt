@@ -45,7 +45,11 @@ private fun reduceReady(
         is WatchAction.ShotResult -> WatchUiState.Ready(view.result(action))
         is WatchAction.Stats ->
             WatchUiState.Ready(
-                view.copy(fps = action.fps ?: view.fps, phoneBattery = action.phoneBattery ?: view.phoneBattery),
+                view.copy(
+                    fps = action.fps ?: view.fps,
+                    phoneBattery = action.phoneBattery ?: view.phoneBattery,
+                    transport = action.transport ?: view.transport,
+                ),
             )
         else -> WatchUiState.Ready(view.setting(action))
     }

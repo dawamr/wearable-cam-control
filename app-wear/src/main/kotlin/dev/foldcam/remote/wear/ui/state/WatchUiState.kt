@@ -137,6 +137,7 @@ sealed interface WatchAction {
     data class Stats(
         val fps: Int? = null,
         val phoneBattery: Int? = null,
+        val transport: TransportKind? = null,
     ) : WatchAction
 
     data class PairingOffered(

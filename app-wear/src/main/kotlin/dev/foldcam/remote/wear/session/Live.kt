@@ -1,6 +1,7 @@
 package dev.foldcam.remote.wear.session
 
 import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.transport.PhoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,10 +20,19 @@ private const val DEAD_MS = 4_500L
 /** Sambungan yang sedang dipakai, beserta detaknya. */
 internal class Live(
     val link: WatchLink,
+    val phone: PhoneId,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     private val dead: (Live) -> Unit,
+    probe: WifiProbe,
 ) {
+    /** Alamat Wi-Fi HP terbaru, dari pesan status. */
+    var host = link.host
+
+    /** Uji Wi-Fi sedang berjalan; putus selama itu hanya dicatat di [lost]. */
+    var probing = false
+    var lost = false
+
     private var silence: Job? = null
     private val pings =
         scope.launch {
@@ -32,8 +42,11 @@ internal class Live(
             }
         }
 
+    private val probes: Job?
+
     init {
         heard()
+        probes = probe.follow(this, dead)
     }
 
     fun heard() {
@@ -48,6 +61,7 @@ internal class Live(
     fun close() {
         pings.cancel()
         silence?.cancel()
+        probes?.cancel()
         link.close()
     }
 

@@ -13,6 +13,7 @@ import dev.foldcam.remote.wear.ui.state.WatchUiState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -28,6 +29,8 @@ import java.io.IOException
 class RealWatchSourceTest {
     private class FakeLink(
         override val transport: TransportKind,
+        override val host: String? = null,
+        private val log: MutableList<String> = mutableListOf(),
     ) : WatchLink {
         lateinit var events: WatchLink.Events
         val sent = mutableListOf<ControlMessage>()
@@ -36,16 +39,20 @@ class RealWatchSourceTest {
 
         override fun start(events: WatchLink.Events) {
             this.events = events
+            log += "$transport start"
         }
 
         override fun send(message: ControlMessage) {
             sent += message
         }
 
-        override fun setSurface(surface: Surface?) = Unit
+        override fun setSurface(surface: Surface?) {
+            log += "$transport surface"
+        }
 
         override fun close() {
             closed = true
+            log += "$transport close"
         }
     }
 
@@ -59,6 +66,14 @@ class RealWatchSourceTest {
     private val opens = mutableListOf<Boolean>()
     private val phone = PhoneId("AA:BB", "Meizu", "w1", ByteArray(32))
 
+    private var transport = TransportKind.WIFI
+    private var host: String? = null
+    private val log = mutableListOf<String>()
+
+    /** Jawaban uji Wi-Fi; default tidak bisa. */
+    private var upgrade: () -> FakeLink? = { null }
+    private val probes = mutableListOf<Pair<Long, String>>()
+
     /** Waktu virtual tiap kali membuka. */
     private val openedAt = mutableListOf<Long>()
 
@@ -69,10 +84,14 @@ class RealWatchSourceTest {
             opens += lookForPairing
             openedAt += testScheduler.currentTime
             if (!reachable) throw IOException("HP tidak menyala")
-            answer?.invoke() ?: WatchOpened.Link(FakeLink(TransportKind.WIFI).also { links += it }, phone)
+            answer?.invoke() ?: WatchOpened.Link(FakeLink(transport, host, log).also { links += it }, phone)
+        }
+        val probe = { _: PhoneId, address: String ->
+            probes += testScheduler.currentTime to address
+            upgrade()
         }
         val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
-        return RealWatchSource(scope, open, io ?: dispatcher) { "id${id++}" }.also { it.resume() }
+        return RealWatchSource(scope, open, probe, io ?: dispatcher) { "id${id++}" }.also { it.resume() }
     }
 
     private val RealWatchSource.view get() = (state.value as WatchUiState.Ready).view
@@ -342,6 +361,157 @@ class RealWatchSourceTest {
             assertEquals(2, links.size)
             assertEquals(listOf(ControlMessage.Shutter("id0")), links.first().commands)
             assertTrue(links.last().commands.isEmpty())
+        }
+
+    private fun onBluetooth() {
+        transport = TransportKind.BLUETOOTH
+        host = "10.0.0.2"
+    }
+
+    private fun wifiAnswers(before: () -> Unit = {}) {
+        upgrade = {
+            before()
+            FakeLink(TransportKind.WIFI, "10.0.0.2", log).also { links += it }
+        }
+    }
+
+    @Test
+    fun probesWifiEveryThirtySecondsOnBluetooth() =
+        runTest {
+            onBluetooth()
+            source()
+
+            alive(90_000)
+            runCurrent()
+
+            assertEquals(listOf(30_000L, 60_000, 90_000), probes.map { it.first })
+        }
+
+    @Test
+    fun neverProbesOnWifi() =
+        runTest {
+            host = "10.0.0.2"
+            source()
+
+            alive(90_000)
+
+            assertTrue(probes.isEmpty())
+        }
+
+    @Test
+    fun failedProbeKeepsBluetooth() =
+        runTest {
+            onBluetooth()
+            val source = source()
+
+            alive(31_500)
+
+            assertEquals(TransportKind.BLUETOOTH, source.view.transport)
+            assertEquals(false, links.single().closed)
+        }
+
+    @Test
+    fun successfulProbeSwitchesWithoutDisconnecting() =
+        runTest {
+            onBluetooth()
+            wifiAnswers()
+            val source = source()
+            val old = links.single()
+            val seen = mutableListOf<WatchUiState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { source.state.collect { seen += it } }
+            alive(28_500)
+            log.clear()
+
+            advanceTimeBy(1_501)
+
+            assertEquals(TransportKind.WIFI, source.view.transport)
+            assertEquals(
+                "decoder lama lepas dulu, Bluetooth ditutup terakhir",
+                listOf("BLUETOOTH surface", "WIFI surface", "WIFI start", "BLUETOOTH close"),
+                log,
+            )
+            assertTrue(seen.all { it is WatchUiState.Ready })
+
+            old.events.lost()
+            assertTrue(source.state.value is WatchUiState.Ready)
+        }
+
+    @Test
+    fun bluetoothVideoCutByThePhoneDuringTheProbeIsNotADisconnect() =
+        runTest {
+            onBluetooth()
+            wifiAnswers(before = { links.first().events.lost() })
+            val source = source()
+
+            alive(30_000)
+            runCurrent()
+
+            assertEquals(TransportKind.WIFI, source.view.transport)
+        }
+
+    @Test
+    fun aLinkLostDuringAFailedProbeIsReportedAfterwards() =
+        runTest {
+            onBluetooth()
+            upgrade = {
+                links.first().events.lost()
+                null
+            }
+            val source = source()
+
+            alive(30_000)
+            runCurrent()
+
+            assertEquals(LinkProblem.LINK_LOST, source.lost.problem)
+        }
+
+    @Test
+    fun theSwitchWaitsForAPendingShot() =
+        runTest {
+            onBluetooth()
+            val source = source()
+            wifiAnswers(before = { source.shoot() })
+
+            alive(30_000)
+            runCurrent()
+            assertEquals(TransportKind.BLUETOOTH, source.view.transport)
+
+            links.first().events.message(ControlMessage.ShotOk("id0"))
+            advanceTimeBy(200)
+
+            assertEquals(TransportKind.WIFI, source.view.transport)
+            assertEquals(ShotFeedback.Taken(1), source.view.shot)
+        }
+
+    @Test
+    fun statusCarriesTheCurrentHost() =
+        runTest {
+            onBluetooth()
+            host = null
+            source()
+            alive(30_000)
+            runCurrent()
+            assertTrue(probes.isEmpty())
+
+            links.single().events.message(ControlMessage.Status(50, "10.0.0.9"))
+            alive(30_000)
+            runCurrent()
+
+            assertEquals(listOf("10.0.0.9"), probes.map { it.second })
+        }
+
+    @Test
+    fun aWifiLinkThatArrivesAfterPauseIsClosed() =
+        runTest {
+            onBluetooth()
+            val source = source()
+            wifiAnswers(before = { source.pause() })
+
+            alive(30_000)
+            runCurrent()
+
+            assertEquals(listOf(true, true), links.map { it.closed })
+            assertTrue(source.state.value is WatchUiState.Connecting)
         }
 
     private fun offer(

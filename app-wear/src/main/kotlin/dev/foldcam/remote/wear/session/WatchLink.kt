@@ -14,6 +14,9 @@ import kotlin.concurrent.thread
 interface WatchLink : Closeable {
     val transport: TransportKind
 
+    /** Alamat Wi-Fi HP saat sambungan dibuka; null bila tidak ada. */
+    val host: String?
+
     /** Callback datang dari thread latar. */
     interface Events {
         fun message(message: ControlMessage)
@@ -35,6 +38,7 @@ class AndroidWatchLink(
     private val link: Link,
 ) : WatchLink {
     override val transport = link.transport
+    override val host = link.host
     private var receiver: VideoReceiver? = null
     private var surface: Surface? = null
 

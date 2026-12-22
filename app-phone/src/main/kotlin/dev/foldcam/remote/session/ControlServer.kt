@@ -42,7 +42,7 @@ class ControlServer(
         val client = ControlClient(connection, LineSigner(sessionKey, Side.PHONE))
         val mine = latest.incrementAndGet()
         client.send(ControlMessage.Welcome(host()))
-        client.send(ControlMessage.Status(battery()))
+        client.send(status())
         val pulse = Pulse(client).also { it.start() }
         live += client
         try {
@@ -71,6 +71,9 @@ class ControlServer(
 
     /** Memutus semua jam yang tersambung. */
     fun drop() = live.forEach { it.close() }
+
+    // Alamat ikut dikirim: Wi-Fi HP bisa baru muncul sesudah jam tersambung lewat Bluetooth.
+    private fun status() = ControlMessage.Status(battery(), host())
 
     private fun reply(message: ControlMessage): ControlMessage? =
         when (message) {
@@ -117,7 +120,7 @@ class ControlServer(
                     }
                     client.send(ControlMessage.Ping(TimeUnit.NANOSECONDS.toMillis(now)))
                     if (now - statusAt >= TimeUnit.MILLISECONDS.toNanos(STATUS_MS)) {
-                        client.send(ControlMessage.Status(battery()))
+                        client.send(status())
                         statusAt = now
                     }
                 }

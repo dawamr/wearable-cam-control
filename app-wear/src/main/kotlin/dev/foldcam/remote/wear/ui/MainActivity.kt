@@ -36,8 +36,10 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.transport.AndroidConnectors
+import dev.foldcam.remote.transport.PhoneId
 import dev.foldcam.remote.transport.PhoneSelector
 import dev.foldcam.remote.wear.BuildConfig
+import dev.foldcam.remote.wear.session.AndroidWatchLink
 import dev.foldcam.remote.wear.session.DataStorePhoneRegistry
 import dev.foldcam.remote.wear.session.RealWatchSource
 import dev.foldcam.remote.wear.session.toWatch
@@ -81,7 +83,8 @@ class WatchViewModel : ViewModel() {
         val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
         val selector = PhoneSelector(connectors, registry, name, connectors::pairingCandidates)
         val open = { lookForPairing: Boolean -> selector.open(lookForPairing).toWatch(registry) }
-        return RealWatchSource(viewModelScope, open, Dispatchers.IO) { UUID.randomUUID().toString() }
+        val upgrade = { phone: PhoneId, host: String -> selector.upgrade(phone, host)?.let(::AndroidWatchLink) }
+        return RealWatchSource(viewModelScope, open, upgrade, Dispatchers.IO) { UUID.randomUUID().toString() }
     }
 
     override fun onCleared() {

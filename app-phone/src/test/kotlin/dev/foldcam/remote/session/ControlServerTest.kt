@@ -64,7 +64,7 @@ class ControlServerTest {
     @Test
     fun welcomeAndBatteryComeBeforeAnyReply() {
         assertEquals(
-            listOf(ControlMessage.Welcome("192.168.1.5"), ControlMessage.Status(80), ControlMessage.Pong(7)),
+            listOf(ControlMessage.Welcome("192.168.1.5"), ControlMessage.Status(80, "192.168.1.5"), ControlMessage.Pong(7)),
             exchange(ControlMessage.Ping(7)),
         )
     }

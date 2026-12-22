@@ -2,6 +2,7 @@ package dev.foldcam.remote.wear.session
 
 import android.view.Surface
 import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.transport.PhoneId
 import dev.foldcam.remote.wear.ui.state.FailReason
 import dev.foldcam.remote.wear.ui.state.LinkProblem
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
@@ -25,11 +26,12 @@ private const val FEEDBACK_MS = 1_500L
 
 /**
  * Keadaan jam yang berasal dari sambungan sungguhan. [scope] harus satu thread (main);
- * [open] memblokir dan dijalankan di [io].
+ * [open] dan [upgrade] memblokir dan dijalankan di [io].
  */
 class RealWatchSource(
     private val scope: CoroutineScope,
     open: (lookForPairing: Boolean) -> WatchOpened,
+    upgrade: (PhoneId, String) -> WatchLink?,
     private val io: CoroutineDispatcher,
     newId: () -> String,
 ) : WatchSource {
@@ -40,6 +42,8 @@ class RealWatchSource(
     private var surface: Surface? = null
     private val pairing = PairingStep(scope, io)
     private val opener = Opener(scope, io, open, ::settle)
+    private val probe =
+        WifiProbe(scope, io, upgrade, { (current.value as? WatchUiState.Ready)?.view?.shot is ShotFeedback.Pending }, ::attach)
     private val retry =
         Retry(scope, { opener.attempt(lookForPairing = false) }) { apply(WatchAction.Retrying(it)) }
     private val shots =
@@ -119,7 +123,7 @@ class RealWatchSource(
         when (opened) {
             is WatchOpened.Link -> {
                 retry.reset()
-                attach(opened.link)
+                attach(opened.link, opened.phone)
             }
             is WatchOpened.Offer -> {
                 retry.reset()
@@ -141,12 +145,26 @@ class RealWatchSource(
         }
     }
 
-    private fun attach(link: WatchLink) {
-        val next = Live(link, scope, io) { ended(it, LinkProblem.LINK_LOST) }
+    /** Sambungan baru, atau pengganti yang lebih baik selagi yang lama masih tampil. */
+    private fun attach(
+        link: WatchLink,
+        phone: PhoneId,
+    ) {
+        val old = live
+        // Satu Surface hanya untuk satu decoder, jadi yang lama dilepas dulu.
+        old?.link?.setSurface(null)
+        val next = Live(link, phone, scope, io, { ended(it, LinkProblem.LINK_LOST) }, probe)
         live = next
-        apply(WatchAction.Connected(blankViewfinder.copy(transport = link.transport)))
+        apply(
+            if (old == null) {
+                WatchAction.Connected(blankViewfinder.copy(transport = link.transport))
+            } else {
+                WatchAction.Stats(transport = link.transport)
+            },
+        )
         link.setSurface(surface)
         link.start(Listener(next))
+        old?.close()
     }
 
     private fun ended(
@@ -154,6 +172,10 @@ class RealWatchSource(
         problem: LinkProblem,
     ) {
         if (live !== source) return
+        if (source.probing && problem == LinkProblem.LINK_LOST) {
+            source.lost = true
+            return
+        }
         close()
         apply(if (problem == LinkProblem.LINK_LOST) WatchAction.LinkLost else WatchAction.LinkEnded(problem))
         retry.again(sessionEnded = problem == LinkProblem.SESSION_ENDED)
@@ -165,7 +187,10 @@ class RealWatchSource(
     ) {
         source.heard()
         when (message) {
-            is ControlMessage.Status -> apply(WatchAction.Stats(phoneBattery = message.batteryPercent))
+            is ControlMessage.Status -> {
+                source.host = message.host
+                apply(WatchAction.Stats(phoneBattery = message.batteryPercent))
+            }
             is ControlMessage.ShotOk -> shots.result(message.id, null)
             is ControlMessage.ShotFailed -> shots.result(message.id, message.reason.toFailReason())
             ControlMessage.Bye -> ended(source, LinkProblem.SESSION_ENDED)
