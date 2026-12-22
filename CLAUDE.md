@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Wiring stages 1 and 2 are in: the v0.1 UI runs on the real preview and shutter, with code pairing (one watch, up to two phones), heartbeat, automatic reconnect and Wi-Fi/Bluetooth switching. The M0 spike code is gone. Stage 2 device acceptance is only partly run (pairing, Wi-Fi preview and shutter passed on Meizu + Watch7, before the review fixes); `docs/stage2-results.md` lists what is left. Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads. Next: timer and video, then mode, zoom and calibration; their controls are hidden on the real data source until then.
+Wiring stages 1 to 4 are in: the v0.1 UI runs on the real camera app, with code pairing (one watch, up to two phones), heartbeat, automatic reconnect, Wi-Fi/Bluetooth switching, photo with an optional 3 s timer, video start/stop, Photo/Video/Portrait, zoom presets and manual shutter calibration. The M0 spike code is gone. Stage 2 device acceptance is only partly written up (`docs/stage2-results.md`), and stages 3 and 4 have not been run on devices yet (`docs/stage34-results.md`). Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads.
 
 ```bash
 ./scripts/gw assembleDebug                                           # both debug APKs
@@ -18,7 +18,9 @@ In debug builds, open any UI state on fake data with `--es scene <name>` on `.ui
 
 The watch always starts on Bluetooth: the phone answers with its Wi-Fi address, the watch moves video and control to TCP (47800/47801) if it can, and then closes the Bluetooth control channel, because Bluetooth traffic stalled the Wi-Fi preview. While on Bluetooth it retries Wi-Fi every 30 s.
 
-Protocol v3 (`Auth`, `Handshake`, `LineSigner`): pairing gives a 256-bit key over a Bluetooth channel open only while the phone's pairing screen shows; every connection then proves the key both ways and every control line is signed. There is no shared fixed token. Preview video is not encrypted. Both sides ping every 1.5 s and drop after 4.5 s of silence; the phone starts that timer at the watch's first ping, because the watch is silent while it tries Wi-Fi.
+Protocol v4 (`Auth`, `Handshake`, `LineSigner`): pairing gives a 256-bit key over a Bluetooth channel open only while the phone's pairing screen shows; every connection then proves the key both ways and every control line is signed. There is no shared fixed token. Preview video is not encrypted. Both sides ping every 1.5 s and drop after 4.5 s of silence; the phone starts that timer at the watch's first ping, because the watch is silent while it tries Wi-Fi.
+
+The phone owns the camera state: it reads the camera app's accessibility tree every 500 ms while a watch is connected and pushes one `Camera` message on change; the watch only displays it. Watch taps are commands with an id, run once, never resent after a lost link, and answered after the phone sees the result in the camera (2.5 s, the watch waits 4 s). Record is explicit start/stop, not a toggle. Nothing is read or pressed unless the active window is a known camera package, and FoldCam never stops a recording by itself. A calibrated shutter point (stored with the camera window size) wins over the accessibility node. The Oppo profile is shutter-only: it is reported as Photo with no mode or lens list, so the watch hides those controls and shows no REC. `uiautomator dump` unbinds FoldCam's accessibility service while it runs.
 
 v0.1 targets two phones: Oppo Find N3 and Meizu 20 Infinity (Flyme camera, shutter must be touched rather than clicked, and the app must be allowed to run in the background). Brand differences live in `CameraProfile` in `:core:camera`; its package list must match `res/xml/shutter_service.xml`.
 
@@ -101,8 +103,8 @@ The docs disagree or leave gaps in these places. Raise them when the work reache
 - Heartbeat is every 2 s with 3 misses meaning dead (about 6 s), but FR-10 requires detection in under 5 s.
 - Frames older than 250 ms are to be dropped, but the Bluetooth end-to-end latency target is up to 600 ms.
 - Latency uses the phone's capture timestamp on the watch; no clock synchronization is specified.
-- MVP includes video recording, but switching camera mode is v0.2. The mockup shows a Foto/Video toggle and lens presets on the main watch screen.
-- MVP scope says a 3 s timer; FR-05 says off/3/5/10.
+- Settled by the owner (2026-12-22): mode switching and zoom presets ship with stages 3 and 4, not v0.2.
+- Settled by the owner (2026-12-22): the timer is off or 3 s only.
 - The design page lists group-photo burst under v0.2; the PRD puts burst out of scope.
 - "Latest-wins" cannot drop arbitrary encoded H.264 frames. Drop before the encoder; if an encoded frame must go, discard up to the next IDR and request a sync frame.
 - PRD §12 says `packageNames` stops the AccessibilityService reading other apps. It only filters events, so check the active window belongs to the camera before any click or tap.
