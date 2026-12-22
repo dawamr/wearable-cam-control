@@ -1,9 +1,14 @@
 package dev.foldcam.remote.wear.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -28,9 +33,14 @@ import androidx.wear.compose.foundation.BasicSwipeToDismissBox
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import dev.foldcam.remote.design.FoldColors
+import dev.foldcam.remote.transport.AndroidConnectors
+import dev.foldcam.remote.transport.LinkSelector
 import dev.foldcam.remote.wear.BuildConfig
+import dev.foldcam.remote.wear.session.AndroidWatchLink
+import dev.foldcam.remote.wear.session.RealWatchSource
 import dev.foldcam.remote.wear.ui.screens.ConnectingScreen
 import dev.foldcam.remote.wear.ui.screens.DisconnectedScreen
+import dev.foldcam.remote.wear.ui.screens.LivePreview
 import dev.foldcam.remote.wear.ui.screens.PairingScreen
 import dev.foldcam.remote.wear.ui.screens.PreviewSlot
 import dev.foldcam.remote.wear.ui.screens.UnpairedScreen
@@ -40,31 +50,58 @@ import dev.foldcam.remote.wear.ui.state.WatchAction
 import dev.foldcam.remote.wear.ui.state.WatchSource
 import dev.foldcam.remote.wear.ui.state.WatchUiState
 import dev.foldcam.remote.wear.ui.state.watchScenes
+import kotlinx.coroutines.Dispatchers
+import java.util.UUID
 
 class WatchViewModel : ViewModel() {
     private var source: WatchSource? = null
 
-    fun source(scene: String?): WatchSource =
-        source ?: FakeWatchSource(viewModelScope, watchScenes[scene] ?: watchScenes.getValue("ready"))
-            .also { source = it }
+    /** Data asli, kecuali diminta membuka satu scene. */
+    fun source(
+        scene: String?,
+        context: Context,
+    ): WatchSource =
+        source ?: (
+            watchScenes[scene]?.let { FakeWatchSource(viewModelScope, it) }
+                ?: real(context.applicationContext)
+        ).also { source = it }
 
     fun open(scene: String) {
+        (source as? RealWatchSource)?.close()
         source = FakeWatchSource(viewModelScope, watchScenes.getValue(scene))
+    }
+
+    private fun real(context: Context): RealWatchSource {
+        val selector = LinkSelector(AndroidConnectors(context, BuildConfig.SPIKE_TOKEN))
+        return RealWatchSource(viewModelScope, { AndroidWatchLink(selector.open()) }, Dispatchers.IO) {
+            UUID.randomUUID().toString()
+        }
+    }
+
+    override fun onCleared() {
+        (source as? RealWatchSource)?.close()
     }
 }
 
 class MainActivity : ComponentActivity() {
+    private var real: RealWatchSource? = null
+    private val bluetooth =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { real?.connect() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val model = ViewModelProvider(this)[WatchViewModel::class.java]
-        val scene = intent.getStringExtra("scene")
+        val scene = intent.getStringExtra("scene").takeIf { BuildConfig.DEBUG }
+        real = model.source(scene, this) as? RealWatchSource
+        connectWithPermission()
         setContent {
             MaterialTheme {
                 var picking by remember { mutableStateOf(false) }
                 var generation by remember { mutableStateOf(0) }
-                val source = remember(generation) { model.source(scene) }
+                val source = remember(generation) { model.source(scene, this@MainActivity) }
                 val state by source.state.collectAsStateWithLifecycle()
+                val live = source as? RealWatchSource
                 Box(Modifier.fillMaxSize().background(FoldColors.Black)) {
                     if (picking) {
                         ScenePicker {
@@ -73,10 +110,28 @@ class MainActivity : ComponentActivity() {
                             picking = false
                         }
                     } else {
-                        WatchScreen(state, source::dispatch, ::finish) { picking = BuildConfig.DEBUG }
+                        val act = { action: WatchAction ->
+                            source.dispatch(action)
+                            if (action == WatchAction.Reconnect) connectWithPermission()
+                        }
+                        WatchScreen(state, act, ::finish, { picking = BuildConfig.DEBUG }) {
+                            if (live == null) PreviewSlot() else LivePreview(live::setSurface)
+                        }
                     }
                 }
             }
+        }
+    }
+
+    /** Tanpa izin Bluetooth sambungan gagal, jadi minta dulu; hasilnya memanggil connect. */
+    private fun connectWithPermission() {
+        val source = real ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            source.connect()
         }
     }
 }
@@ -87,11 +142,12 @@ private fun WatchScreen(
     act: (WatchAction) -> Unit,
     onExit: () -> Unit,
     onOpenScenes: () -> Unit,
+    preview: @Composable () -> Unit,
 ) {
     // Satu slot preview untuk kedua layar, supaya frame terakhir tetap ada saat sambungan putus.
     if (state is WatchUiState.Ready || state is WatchUiState.Disconnected) {
         Box(Modifier.fillMaxSize()) {
-            if ((state as? WatchUiState.Ready)?.view?.ambient != true) PreviewSlot()
+            if ((state as? WatchUiState.Ready)?.view?.ambient != true) preview()
             when (state) {
                 is WatchUiState.Ready -> ViewfinderScreen(state.view, act, onOpenScenes)
                 is WatchUiState.Disconnected -> DisconnectedScreen(state.problem) { act(WatchAction.Reconnect) }

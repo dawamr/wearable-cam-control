@@ -1,5 +1,8 @@
 package dev.foldcam.remote.wear.ui.screens
 
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -9,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 
 private val sky = listOf(Color(0xFF6FA8BF), Color(0xFFCFE0D2), Color(0xFF7D9A68))
 private val hill = Color(0xFF47634C)
@@ -16,7 +20,36 @@ private val ground = Color(0xFF39523D)
 private val sun = Color(0xFFF6D68A)
 private val figure = Color(0xFF1D2B21)
 
-/** Tempat preview. Sekarang gambar contoh; nanti diisi SurfaceView decoder. */
+/** Preview sungguhan; [onSurface] menerima null saat permukaannya hilang. */
+@Composable
+fun LivePreview(
+    onSurface: (Surface?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AndroidView(
+        factory = { context ->
+            SurfaceView(context).apply {
+                holder.addCallback(
+                    object : SurfaceHolder.Callback {
+                        override fun surfaceCreated(holder: SurfaceHolder) = onSurface(holder.surface)
+
+                        override fun surfaceChanged(
+                            holder: SurfaceHolder,
+                            format: Int,
+                            width: Int,
+                            height: Int,
+                        ) = Unit
+
+                        override fun surfaceDestroyed(holder: SurfaceHolder) = onSurface(null)
+                    },
+                )
+            }
+        },
+        modifier = modifier.fillMaxSize(),
+    )
+}
+
+/** Gambar contoh untuk scene. */
 @Composable
 fun PreviewSlot(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) {

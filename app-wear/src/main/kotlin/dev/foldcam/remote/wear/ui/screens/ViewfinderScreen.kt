@@ -47,6 +47,7 @@ import dev.foldcam.remote.design.rememberTapGuard
 import dev.foldcam.remote.wear.R
 import dev.foldcam.remote.wear.ui.state.CaptureMode
 import dev.foldcam.remote.wear.ui.state.FailReason
+import dev.foldcam.remote.wear.ui.state.Feature
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
 import dev.foldcam.remote.wear.ui.state.TimerSetting
 import dev.foldcam.remote.wear.ui.state.Viewfinder
@@ -171,30 +172,36 @@ private fun BottomControls(
         )
     val guard = rememberTapGuard(recording)
     Box(Modifier.fillMaxSize()) {
-        LensChip(
-            view.lens,
-            !recording,
-            { act(WatchAction.NextLens) },
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp),
-        )
-        SideButton(
-            timer,
-            !recording,
-            { act(WatchAction.CycleTimer) },
-            Modifier.align(Alignment.BottomCenter).offset(x = (-64).dp).padding(bottom = 34.dp),
-        )
+        if (Feature.LENS in view.features) {
+            LensChip(
+                view.lens,
+                !recording,
+                { act(WatchAction.NextLens) },
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp),
+            )
+        }
+        if (Feature.TIMER in view.features) {
+            SideButton(
+                timer,
+                !recording,
+                { act(WatchAction.CycleTimer) },
+                Modifier.align(Alignment.BottomCenter).offset(x = (-64).dp).padding(bottom = 34.dp),
+            )
+        }
         ShutterButton(
             recording,
             view.mode == CaptureMode.VIDEO,
             { guard { act(WatchAction.Shutter) } },
             Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
         )
-        SideButton(
-            mode,
-            !recording,
-            { act(WatchAction.NextMode) },
-            Modifier.align(Alignment.BottomCenter).offset(x = 64.dp).padding(bottom = 34.dp),
-        )
+        if (Feature.MODE in view.features) {
+            SideButton(
+                mode,
+                !recording,
+                { act(WatchAction.NextMode) },
+                Modifier.align(Alignment.BottomCenter).offset(x = 64.dp).padding(bottom = 34.dp),
+            )
+        }
     }
 }
 
@@ -227,7 +234,11 @@ private fun ShotOverlay(shot: ShotFeedback?) {
             is ShotFeedback.Taken -> stringResource(R.string.shot_taken)
             is ShotFeedback.Failed ->
                 stringResource(
-                    if (shot.reason == FailReason.NO_REPLY) R.string.fail_no_reply else R.string.fail_camera,
+                    when (shot.reason) {
+                        FailReason.NO_REPLY -> R.string.fail_no_reply
+                        FailReason.CAMERA_NOT_FOREGROUND -> R.string.fail_camera
+                        FailReason.PRESS_FAILED -> R.string.fail_press
+                    },
                 )
             is ShotFeedback.Pending, null -> return
         }

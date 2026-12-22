@@ -61,6 +61,10 @@ private fun reduceReady(
         WatchAction.Tick -> WatchUiState.Ready(view.tick())
         WatchAction.ClearShot -> WatchUiState.Ready(if (view.shot is ShotFeedback.Pending) view else view.copy(shot = null))
         is WatchAction.ShotResult -> WatchUiState.Ready(view.result(action))
+        is WatchAction.Stats ->
+            WatchUiState.Ready(
+                view.copy(fps = action.fps ?: view.fps, phoneBattery = action.phoneBattery ?: view.phoneBattery),
+            )
         else -> WatchUiState.Ready(view.setting(action))
     }
 }
@@ -69,13 +73,18 @@ private fun reduceReady(
 private fun Viewfinder.setting(action: WatchAction): Viewfinder {
     if (recordingSeconds != null || countdown != null) return this
     return when (action) {
-        WatchAction.CycleTimer -> copy(timer = TimerSetting.entries.after(timer))
-        WatchAction.NextMode -> copy(mode = modes.after(mode))
-        WatchAction.PreviousMode -> copy(mode = modes.asReversed().after(mode))
-        WatchAction.NextLens -> copy(lens = lenses.after(lens))
+        WatchAction.CycleTimer -> ifHas(Feature.TIMER) { copy(timer = TimerSetting.entries.after(timer)) }
+        WatchAction.NextMode -> ifHas(Feature.MODE) { copy(mode = modes.after(mode)) }
+        WatchAction.PreviousMode -> ifHas(Feature.MODE) { copy(mode = modes.asReversed().after(mode)) }
+        WatchAction.NextLens -> ifHas(Feature.LENS) { copy(lens = lenses.after(lens)) }
         else -> this
     }
 }
+
+private fun Viewfinder.ifHas(
+    feature: Feature,
+    change: () -> Viewfinder,
+) = if (feature in features) change() else this
 
 private fun <T> List<T>.after(item: T): T = this[(indexOf(item) + 1) % size]
 

@@ -13,7 +13,10 @@ enum class TimerSetting(
     S10(seconds = 10),
 }
 
-enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY }
+enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY, PRESS_FAILED }
+
+/** Kontrol yang belum punya fungsi nyata disembunyikan oleh sumber data asli. */
+enum class Feature { TIMER, MODE, LENS }
 
 sealed interface ShotFeedback {
     data class Pending(
@@ -44,6 +47,7 @@ data class Viewfinder(
     val shot: ShotFeedback? = null,
     val ambient: Boolean = false,
     val shotCount: Int = 0,
+    val features: Set<Feature> = Feature.entries.toSet(),
 )
 
 enum class LinkProblem { LINK_LOST, CONNECT_FAILED }
@@ -103,6 +107,12 @@ sealed interface WatchAction {
     data class ShotResult(
         val id: Int,
         val failure: FailReason?,
+    ) : WatchAction
+
+    /** Angka yang berubah selama preview; null berarti tidak berubah. */
+    data class Stats(
+        val fps: Int? = null,
+        val phoneBattery: Int? = null,
     ) : WatchAction
 
     data class PairingOffered(
