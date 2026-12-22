@@ -28,7 +28,7 @@ Timer, video, mode, zoom, kalibrasi, Tile, pesan "kamera tertutup" (`foldcam-37q
 
 ## Pairing
 
-1. HP: sesudah onboarding, bila belum ada jam terpasang, tampil layar pairing yang sudah ada: kode 6 digit, berlaku 120 detik. Selama layar itu terbuka HP menerima permintaan pairing lewat Bluetooth saja. Tidak perlu sesi atau rekam layar.
+1. HP: sesudah onboarding, bila belum ada jam terpasang, tampil layar pairing yang sudah ada, terbuka 120 detik. Tiap permintaan dari jam mendapat kode 6 digit sendiri, yang baru tampil di HP sesudah jam meminta; Pasangkan hanya menyetujui permintaan dengan kode yang tampil. Selama layar itu terbuka HP menerima permintaan pairing lewat Bluetooth saja. Tidak perlu sesi atau rekam layar.
 2. Jam: membuka FoldCam mencari di antara HP yang sudah berpasangan Bluetooth. HP yang sedang di layar pairing menawarkan kode; jam menampilkannya.
 3. Kedua sisi mencocokkan kode: **Pasangkan** di HP dan **Cocok** di jam. Baru sesudah keduanya, kunci 256-bit acak dari HP disimpan di kedua perangkat (DataStore).
 4. Jam menyimpan satu kunci per HP. HP menyimpan satu jam; memasangkan jam baru menggantikan yang lama.

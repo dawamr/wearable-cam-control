@@ -9,8 +9,8 @@ Yang sudah jalan di kode: preview langsung, shutter foto, pairing dengan kode 6 
 ## Cara memasangkan
 
 1. Pasangkan jam dan HP lewat Bluetooth seperti biasa.
-2. Di HP, selesaikan izin sampai layar kode tampil.
-3. Buka FoldCam di jam. Bila kodenya sama, tekan **Cocok** di jam dan **Pasangkan** di HP.
+2. Di HP, selesaikan izin sampai layar pairing tampil.
+3. Buka FoldCam di jam; kode 6 digit lalu muncul di kedua layar. Bila sama, tekan **Cocok** di jam dan **Pasangkan** di HP.
 4. Di HP, tekan **Mulai sesi** dan pilih **Seluruh layar**.
 
 Untuk HP kedua, ulangi di HP itu. **Lupakan jam** di panel sesi melepas pasangan.
