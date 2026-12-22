@@ -63,4 +63,5 @@ private fun Viewfinder.ended(problem: LinkProblem) =
         problem,
         // Hanya foto yang hasilnya tidak bisa dilihat lagi; mode, zoom, dan rekaman dilaporkan HP sendiri.
         shotUnconfirmed = (shot as? ShotFeedback.Pending)?.request == CameraRequest.Photo,
+        recordingUnconfirmed = (shot as? ShotFeedback.Pending)?.request is CameraRequest.Record,
     )

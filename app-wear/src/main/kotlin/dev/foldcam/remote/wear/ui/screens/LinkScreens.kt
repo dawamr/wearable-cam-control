@@ -139,6 +139,7 @@ fun DisconnectedScreen(
     shotUnconfirmed: Boolean,
     retrying: Boolean,
     recording: Boolean,
+    recordingUnconfirmed: Boolean,
     onReconnect: () -> Unit,
 ) {
     val host = LocalView.current
@@ -152,7 +153,10 @@ fun DisconnectedScreen(
     Centered {
         Title(stringResource(R.string.disconnected_title))
         Body(stringResource(problem.message()))
-        if (recording) Body(stringResource(R.string.phone_still_recording))
+        when {
+            recordingUnconfirmed -> Body(stringResource(R.string.check_recording))
+            recording -> Body(stringResource(R.string.phone_still_recording))
+        }
         if (shotUnconfirmed) Body(stringResource(R.string.shot_unconfirmed))
         if (retrying) Body(stringResource(R.string.retrying))
         ActionButton(stringResource(R.string.reconnect), true, onReconnect)

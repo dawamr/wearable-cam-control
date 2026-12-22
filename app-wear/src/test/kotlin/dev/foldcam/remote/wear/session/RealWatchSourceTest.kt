@@ -204,6 +204,55 @@ class RealWatchSourceTest : RealWatchSourceFixture() {
             assertEquals(1, links.size)
         }
 
+    /** Sumber yang percobaan otomatisnya sedang berjalan, ditahan di io, sesudah percobaan pertama gagal. */
+    private fun TestScope.retryingAutomatically(onOpen: () -> Unit): Pair<RealWatchSource, HeldDispatcher> {
+        answer = {
+            onOpen()
+            throw IOException("HP tidak menyala")
+        }
+        val io = HeldDispatcher(StandardTestDispatcher(testScheduler))
+        val source = source(io)
+        runCurrent()
+        io.hold()
+        advanceTimeBy(1_001)
+        return source to io
+    }
+
+    @Test
+    fun aReconnectTapDuringAnAutomaticRetryLooksForPairingNext() =
+        runTest {
+            var source: RealWatchSource? = null
+            val screenAtOpen = mutableListOf<WatchUiState>()
+            val (opened, io) = retryingAutomatically { source?.let { screenAtOpen += it.state.value } }
+            source = opened
+
+            opened.dispatch(WatchAction.Reconnect)
+            io.release()
+            runCurrent()
+
+            assertEquals(listOf(false, true), opens.takeLast(2))
+            // Percobaan kedua mulai selagi layar masih "menyambung": kegagalan yang pertama tidak ditampilkan.
+            assertEquals(
+                listOf(WatchUiState.Connecting::class, WatchUiState.Connecting::class),
+                screenAtOpen.map { it::class },
+            )
+        }
+
+    @Test
+    fun aReconnectTapDuringARetryThatConnectsOpensOnce() =
+        runTest {
+            val (source, io) = retryingAutomatically {}
+
+            source.dispatch(WatchAction.Reconnect)
+            answer = null
+            io.release()
+            runCurrent()
+
+            assertEquals(1, links.size)
+            assertEquals(false, opens.last())
+            assertTrue(source.state.value is WatchUiState.Ready)
+        }
+
     @Test
     fun pauseClosesAndStopsRetrying() =
         runTest {

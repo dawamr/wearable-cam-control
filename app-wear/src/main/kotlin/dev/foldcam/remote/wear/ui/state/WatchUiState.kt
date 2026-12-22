@@ -104,8 +104,22 @@ sealed interface WatchUiState {
         val shotUnconfirmed: Boolean = false,
         /** Jam sedang mencoba sendiri. */
         val retrying: Boolean = false,
+        /** Perintah rekam belum dijawab saat putus: rekaman di HP bisa jalan, bisa tidak. */
+        val recordingUnconfirmed: Boolean = false,
     ) : WatchUiState
 }
+
+private const val PAIRING_HOLD_MS = 120_000L
+
+/** Batas menahan layar menyala; null berarti tidak ditahan. */
+val WatchUiState.screenHoldMs: Long?
+    get() =
+        when (this) {
+            is WatchUiState.Ready -> Long.MAX_VALUE
+            // Layar yang mati menutup aplikasi, dan itu membatalkan pairing.
+            is WatchUiState.Pairing -> PAIRING_HOLD_MS
+            else -> null
+        }
 
 sealed interface WatchAction {
     data object Shutter : WatchAction

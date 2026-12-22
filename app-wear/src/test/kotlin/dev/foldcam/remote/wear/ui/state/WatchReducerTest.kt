@@ -300,4 +300,23 @@ class WatchReducerTest {
         assertEquals(false, (recording as WatchUiState.Disconnected).shotUnconfirmed)
         assertEquals(false, (zooming as WatchUiState.Disconnected).shotUnconfirmed)
     }
+
+    @Test
+    fun aPendingRecordCommandIsReportedAsUnconfirmed() {
+        fun WatchUiState.lostAfterShutter() = act(WatchAction.Shutter, WatchAction.LinkLost) as WatchUiState.Disconnected
+
+        assertEquals(true, ready(video).lostAfterShutter().recordingUnconfirmed)
+        assertEquals(true, ready(video.copy(recordingSeconds = 3)).lostAfterShutter().recordingUnconfirmed)
+        assertEquals(false, ready().lostAfterShutter().recordingUnconfirmed)
+    }
+
+    @Test
+    fun theScreenIsHeldForPreviewAndForTwoMinutesOfPairing() {
+        assertEquals(Long.MAX_VALUE, ready().screenHoldMs)
+        assertEquals(120_000L, WatchUiState.Pairing("482913").screenHoldMs)
+        assertEquals(120_000L, WatchUiState.Pairing("482913", waiting = true).screenHoldMs)
+        assertNull(WatchUiState.Unpaired.screenHoldMs)
+        assertNull(WatchUiState.Connecting(TransportKind.BLUETOOTH).screenHoldMs)
+        assertNull(ready().act(WatchAction.LinkLost).screenHoldMs)
+    }
 }

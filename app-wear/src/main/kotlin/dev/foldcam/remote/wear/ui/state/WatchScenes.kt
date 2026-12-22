@@ -27,4 +27,6 @@ val watchScenes: Map<String, WatchUiState> =
         "update" to WatchUiState.Disconnected(defaultViewfinder, LinkProblem.UPDATE_NEEDED),
         "disconnected-recording" to
             WatchUiState.Disconnected(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42)),
+        "disconnected-starting" to
+            WatchUiState.Disconnected(defaultViewfinder.copy(mode = CaptureMode.VIDEO), recordingUnconfirmed = true),
     )

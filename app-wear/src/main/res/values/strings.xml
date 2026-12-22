@@ -41,4 +41,5 @@
     <string name="mode_other">Other</string>
     <string name="fail_not_changed">Camera didn\'t change</string>
     <string name="phone_still_recording">Phone keeps recording</string>
+    <string name="check_recording">Check the recording on the phone</string>
 </resources>

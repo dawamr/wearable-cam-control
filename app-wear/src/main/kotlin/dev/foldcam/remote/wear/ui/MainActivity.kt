@@ -57,8 +57,10 @@ import dev.foldcam.remote.wear.ui.state.FakeWatchSource
 import dev.foldcam.remote.wear.ui.state.WatchAction
 import dev.foldcam.remote.wear.ui.state.WatchSource
 import dev.foldcam.remote.wear.ui.state.WatchUiState
+import dev.foldcam.remote.wear.ui.state.screenHoldMs
 import dev.foldcam.remote.wear.ui.state.watchScenes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -155,14 +157,14 @@ class MainActivity : ComponentActivity() {
                 val source = remember(generation) { model.source(scene, this@MainActivity) }
                 val state by source.state.collectAsStateWithLifecycle()
                 val live = source as? RealWatchSource
-                // Layar ditahan menyala hanya selama preview tampil.
-                val previewing = state is WatchUiState.Ready
-                LaunchedEffect(previewing) {
-                    if (previewing) {
+                // Layar ditahan menyala selama preview tampil, dan sebentar selama kode pairing tampil.
+                val hold = state.screenHoldMs
+                LaunchedEffect(hold) {
+                    if (hold != null) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        delay(hold)
                     }
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 Box(Modifier.fillMaxSize().background(FoldColors.Black)) {
                     if (picking) {
@@ -220,7 +222,13 @@ private fun WatchScreen(
                 is WatchUiState.Ready -> ViewfinderScreen(state.view, act, onOpenScenes, focusFeedback)
                 is WatchUiState.Disconnected -> {
                     val recording = state.last.recordingSeconds != null
-                    DisconnectedScreen(state.problem, state.shotUnconfirmed, state.retrying, recording) { act(WatchAction.Reconnect) }
+                    DisconnectedScreen(
+                        state.problem,
+                        state.shotUnconfirmed,
+                        state.retrying,
+                        recording,
+                        state.recordingUnconfirmed,
+                    ) { act(WatchAction.Reconnect) }
                 }
                 else -> Unit
             }

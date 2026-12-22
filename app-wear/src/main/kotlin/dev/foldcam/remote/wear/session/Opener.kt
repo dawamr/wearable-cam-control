@@ -9,7 +9,8 @@ import java.io.IOException
 
 /**
  * Satu percobaan membuka pada satu waktu. Sesudah [abandon], hasil percobaan yang sedang jalan
- * ditutup, dan permintaan yang datang selama ia masih berjalan dikerjakan sesudahnya.
+ * ditutup, dan permintaan yang datang selama ia masih berjalan dikerjakan sesudahnya. Permintaan yang
+ * mencari tawaran pemasangan selagi percobaan tanpa itu berjalan juga menunggu gilirannya.
  */
 internal class Opener(
     private val scope: CoroutineScope,
@@ -19,15 +20,18 @@ internal class Opener(
 ) {
     private var epoch = 0
     private var running: Int? = null
+    private var looking = false
     private var queued: Boolean? = null
 
     fun attempt(lookForPairing: Boolean) {
         if (running != null) {
-            if (running != epoch) queued = lookForPairing
+            // Tombol ditekan selagi jam mencoba sendiri: percobaan itu tidak mencari tawaran.
+            if (running != epoch || (lookForPairing && !looking)) queued = lookForPairing
             return
         }
         val asked = epoch
         running = asked
+        looking = lookForPairing
         scope.launch {
             var opened: WatchOpened? = null
             var outdated = false
@@ -46,7 +50,12 @@ internal class Opener(
                 }
                 if (asked == epoch) {
                     taken = true
-                    settle(opened, outdated)
+                    // Tanpa hasil dan sudah ada permintaan menunggu: layar tidak perlu menampilkan kegagalannya.
+                    val empty = !outdated && (opened == null || opened == WatchOpened.NotPaired)
+                    if (!empty || queued == null) {
+                        queued = null
+                        settle(opened, outdated)
+                    }
                 }
             } finally {
                 running = null
