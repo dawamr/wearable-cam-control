@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Wiring stage 1 is in: the v0.1 UI runs on the real preview and shutter (phone `session` package, watch `session` package, `:core:transport`, `:core:media`, `:core:camera`). The M0 spike code is gone. Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads. Next stages: code pairing with auto reconnect, timer and video, then mode, zoom and calibration; their controls are hidden on the real data source until then.
+Wiring stages 1 and 2 are in: the v0.1 UI runs on the real preview and shutter, with code pairing (one watch, up to two phones), heartbeat, automatic reconnect and Wi-Fi/Bluetooth switching. The M0 spike code is gone. Stage 2 has unit tests only; its acceptance list ("Selesai bila" in `docs/superpowers/specs/2026-12-22-wiring-stage2-design.md`) has not been run on devices. Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads. Next: timer and video, then mode, zoom and calibration; their controls are hidden on the real data source until then.
 
 ```bash
 ./scripts/gw assembleDebug                                           # both debug APKs
@@ -16,11 +16,13 @@ Wiring stage 1 is in: the v0.1 UI runs on the real preview and shutter (phone `s
 
 In debug builds, open any UI state on fake data with `--es scene <name>` on `.ui.MainActivity` (watch: `.wear.ui.MainActivity`). `:shared:design` holds colors and sizes. The phone app uses Hilt; `kotlin-metadata-jvm` is on the processor path because Hilt 2.61 cannot read Kotlin 2.5 metadata by itself.
 
-The watch always starts on Bluetooth: the phone answers with its Wi-Fi address, the watch moves video and control to TCP (47800/47801) if it can, and then closes the Bluetooth control channel, because Bluetooth traffic stalled the Wi-Fi preview. Both apps share a fixed token from `local.properties` until code pairing exists, so no APK is released before that.
+The watch always starts on Bluetooth: the phone answers with its Wi-Fi address, the watch moves video and control to TCP (47800/47801) if it can, and then closes the Bluetooth control channel, because Bluetooth traffic stalled the Wi-Fi preview. While on Bluetooth it retries Wi-Fi every 30 s.
+
+Protocol v3 (`Auth`, `Handshake`, `LineSigner`): pairing gives a 256-bit key over a Bluetooth channel open only while the phone's pairing screen shows; every connection then proves the key both ways and every control line is signed. There is no shared fixed token. Preview video is not encrypted. Both sides ping every 1.5 s and drop after 4.5 s of silence; the phone starts that timer at the watch's first ping, because the watch is silent while it tries Wi-Fi.
 
 v0.1 targets two phones: Oppo Find N3 and Meizu 20 Infinity (Flyme camera, shutter must be touched rather than clicked, and the app must be allowed to run in the background). Brand differences live in `CameraProfile` in `:core:camera`; its package list must match `res/xml/shutter_service.xml`.
 
-`scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25). `local.properties` (not committed) holds `sdk.dir` and `foldcam.spikeToken`.
+`scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25). `local.properties` (not committed) holds `sdk.dir`.
 
 Install with `adb -s <serial> install -r app-wear/build/outputs/apk/debug/app-wear-debug.apk` (phone: `app-phone/...`). Use the Homebrew `adb` rather than `installDebug`, so the adb server does not change version and drop the wireless watch.
 
