@@ -20,7 +20,7 @@ Status: uji perangkat berjalan (22 Desember 2026).
 |---|---|---|---|
 | 1 | Preview Wi-Fi, 2 menit | ≥20 fps, <300 ms (median 5 foto) | fps lolos: rata-rata 29,4, terendah 25 (120 sampel, kontrol Bluetooth tersambung). Latency belum diukur |
 | 2 | Shutter, 10 tap | 10/10 foto baru | lolos pada ulangan dengan HP diam: 10/10 (dua deretan 5 tap). Percobaan pertama 8/10, kemungkinan saat HP dipegang |
-| 3 | Preview Bluetooth, 2 menit | ≥10 fps, <600 ms (median 5 foto) | belum diuji |
+| 3 | Preview Bluetooth, 2 menit | ≥10 fps, <600 ms (median 5 foto) | fps lolos: rata-rata 14,6 (110 sampel), 7 detik di bawah 10 fps, terendah 2, tanpa tap shutter. Latency belum diukur |
 
 ## Temuan
 
@@ -30,3 +30,5 @@ Status: uji perangkat berjalan (22 Desember 2026).
   - Retransmisi TCP naik sampai 6 dengan jeda berlipat: paket ke jam hilang, TCP mundur eksponensial.
   - A/B, 5 foto masing-masing: lewat tombol volume HP (tanpa trafik Bluetooth) 1 dari 47 detik di bawah 10 fps; lewat tombol jam 33 dari 47 detik.
   - Dugaan: koeksistensi Bluetooth dan Wi-Fi di 2,4 GHz (kedua perangkat di 2412 MHz). Belum diuji di 5 GHz.
+- Preview Bluetooth: beberapa detik seret di awal (antrean kirim HP tertahan), sesudahnya stabil di sekitar 15 fps. Wi-Fi tidak dimatikan saat uji.
+- Layar HP mati sekitar 2 menit setelah kamera dibuka tanpa disentuh (batas layar 30 detik; tombol power tidak bisa disingkirkan sebagai sebab). Preview langsung berhenti, lalu sistem menghentikan screen projection. Aplikasi perlu menjaga layar menyala selama sesi.
