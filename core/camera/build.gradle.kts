@@ -28,6 +28,7 @@ kotlin {
 }
 
 dependencies {
+    api(project(":shared:protocol"))
     implementation(libs.coroutines.android)
     testImplementation(libs.junit4)
 }
