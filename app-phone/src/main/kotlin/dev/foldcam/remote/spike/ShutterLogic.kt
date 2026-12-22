@@ -5,6 +5,11 @@ import dev.foldcam.remote.protocol.ControlMessage
 /** Harus sama dengan android:packageNames di res/xml/shutter_service.xml. */
 val CAMERA_PACKAGES = setOf("com.oplus.camera", "com.oppo.camera", "com.flyme.bxcamera")
 
+/** Kamera yang tombolnya hanya andal bila disentuh, bukan lewat ACTION_CLICK. */
+private val TOUCH_ONLY_CAMERAS = setOf("com.flyme.bxcamera")
+
+fun needsTouchForShutter(packageName: CharSequence?): Boolean = packageName?.toString() in TOUCH_ONLY_CAMERAS
+
 private val SHUTTER_IDS = setOf("shutter_button", "shutter")
 private val SHUTTER_LABELS = setOf("shutter", "capture", "take photo", "ambil foto", "jepret", "rana")
 

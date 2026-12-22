@@ -22,6 +22,12 @@ class ShutterLogicTest {
     }
 
     @Test
+    fun flymeShutterIsTappedBecauseItsClickActionOnlyWorksEveryOtherTime() {
+        assertTrue(needsTouchForShutter("com.flyme.bxcamera"))
+        assertFalse(needsTouchForShutter("com.oplus.camera"))
+    }
+
+    @Test
     fun recognisesShutterNodes() {
         assertTrue(isShutterNode("com.oplus.camera:id/shutter_button", null, null))
         assertTrue(isShutterNode(null, null, "Shutter"))
