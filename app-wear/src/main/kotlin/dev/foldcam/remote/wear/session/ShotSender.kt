@@ -8,9 +8,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-private const val REPLY_TIMEOUT_MS = 3_000L
+/** Di atas batas konfirmasi HP (2,5 detik) ditambah jalan pergi-pulang. */
+private const val REPLY_TIMEOUT_MS = 4_000L
 
-/** Mengirim perintah shutter satu kali; tidak pernah diulang supaya tidak menjepret dua kali. */
+/** Mengirim satu perintah kamera satu kali; tidak pernah diulang supaya tidak menjepret dua kali. */
 internal class ShotSender(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
@@ -24,13 +25,14 @@ internal class ShotSender(
     suspend fun send(
         link: WatchLink,
         shot: Int,
+        command: (id: String) -> ControlMessage.Command,
         sendFailed: () -> Unit,
     ) {
         val id = newId()
         pending = id to shot
         scope.launch(io) {
             try {
-                link.send(ControlMessage.Shutter(id))
+                link.send(command(id))
             } catch (_: IOException) {
                 sendFailed()
             }

@@ -1,8 +1,12 @@
 package dev.foldcam.remote.wear.session
 
 import android.view.Surface
+import dev.foldcam.remote.protocol.CameraMode
 import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.protocol.FailureReason
 import dev.foldcam.remote.transport.PhoneId
+import dev.foldcam.remote.wear.ui.state.CameraRequest
+import dev.foldcam.remote.wear.ui.state.CaptureMode
 import dev.foldcam.remote.wear.ui.state.FailReason
 import dev.foldcam.remote.wear.ui.state.LinkProblem
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
@@ -23,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val FEEDBACK_MS = 1_500L
+private const val TICK_MS = 1_000L
 
 /**
  * Keadaan jam yang berasal dari sambungan sungguhan. [scope] harus satu thread (main);
@@ -60,13 +65,24 @@ class RealWatchSource(
                 when (shot) {
                     is ShotFeedback.Pending ->
                         live?.let { target ->
-                            shots.send(target.link, shot.id) { scope.launch { ended(target, LinkProblem.LINK_LOST) } }
+                            shots.send(target.link, shot.id, shot.request::command) {
+                                scope.launch { ended(target, LinkProblem.LINK_LOST) }
+                            }
                         }
                     null -> Unit
                     else -> {
                         delay(FEEDBACK_MS)
                         apply(WatchAction.ClearShot)
                     }
+                }
+            }
+        }
+        // Hanya hitung mundur yang berdetak di jam; durasi rekaman datang dari HP.
+        scope.launch {
+            current.map { (it as? WatchUiState.Ready)?.view?.countdown }.distinctUntilChanged().collectLatest { left ->
+                if (left != null) {
+                    delay(TICK_MS)
+                    apply(WatchAction.Tick)
                 }
             }
         }
@@ -192,6 +208,7 @@ class RealWatchSource(
                 source.host = message.host
                 apply(WatchAction.Stats(phoneBattery = message.batteryPercent))
             }
+            is ControlMessage.Camera -> apply(WatchAction.CameraRead(message))
             is ControlMessage.CommandOk -> shots.result(message.id, null)
             is ControlMessage.CommandFailed -> shots.result(message.id, message.reason.toFailReason())
             ControlMessage.Bye -> ended(source, LinkProblem.SESSION_ENDED)
@@ -222,9 +239,26 @@ class RealWatchSource(
     }
 }
 
+private fun CameraRequest.command(id: String): ControlMessage.Command =
+    when (this) {
+        CameraRequest.Photo -> ControlMessage.Shutter(id)
+        is CameraRequest.Record -> ControlMessage.Record(id, on)
+        is CameraRequest.Mode -> ControlMessage.SetMode(id, mode.toProtocol())
+        is CameraRequest.Lens -> ControlMessage.SetLens(id, lens.removeSuffix("×"))
+    }
+
+private fun CaptureMode.toProtocol() =
+    when (this) {
+        CaptureMode.PHOTO -> CameraMode.PHOTO
+        CaptureMode.VIDEO -> CameraMode.VIDEO
+        CaptureMode.PORTRAIT -> CameraMode.PORTRAIT
+        CaptureMode.OTHER -> CameraMode.OTHER
+    }
+
 private fun String.toFailReason() =
     when (this) {
-        "camera_not_foreground" -> FailReason.CAMERA_NOT_FOREGROUND
-        "timeout" -> FailReason.NO_REPLY
+        FailureReason.CAMERA_NOT_FOREGROUND -> FailReason.CAMERA_NOT_FOREGROUND
+        FailureReason.TIMEOUT -> FailReason.NO_REPLY
+        FailureReason.WRONG_MODE, FailureReason.NOT_CONFIRMED, FailureReason.NOT_FOUND -> FailReason.NOT_CHANGED
         else -> FailReason.PRESS_FAILED
     }
