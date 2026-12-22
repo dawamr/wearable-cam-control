@@ -1,12 +1,9 @@
 package dev.foldcam.remote.ui
 
 import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.projection.MediaProjectionConfig
@@ -33,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
@@ -60,7 +56,6 @@ import dev.foldcam.remote.ui.screens.PairingScreen
 import dev.foldcam.remote.ui.screens.SecondaryButton
 import dev.foldcam.remote.ui.screens.SessionScreen
 import dev.foldcam.remote.ui.state.FakePhoneSource
-import dev.foldcam.remote.ui.state.Feature
 import dev.foldcam.remote.ui.state.PhoneAction
 import dev.foldcam.remote.ui.state.PhoneScreen
 import dev.foldcam.remote.ui.state.PhoneSource
@@ -98,6 +93,16 @@ class PhoneViewModel : ViewModel() {
     }
 }
 
+/** Membuka aplikasi kamera bawaan; false (dengan pemberitahuan) bila tidak ada. */
+private fun Context.openCameraApp(): Boolean =
+    try {
+        startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.no_camera_app, Toast.LENGTH_LONG).show()
+        false
+    }
+
 @AndroidEntryPoint
 class MainActivity :
     ComponentActivity(),
@@ -128,36 +133,8 @@ class MainActivity :
     private val enableForPairing =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
 
-    private val bluetoothState =
-        object : BroadcastReceiver() {
-            override fun onReceive(
-                context: Context,
-                intent: Intent,
-            ) {
-                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
-                    BluetoothAdapter.STATE_ON -> real?.dispatch(PhoneAction.BluetoothChanged(on = true))
-                    BluetoothAdapter.STATE_TURNING_OFF -> real?.dispatch(PhoneAction.BluetoothChanged(on = false))
-                }
-            }
-        }
-
-    private fun bluetoothOn() = getSystemService(BluetoothManager::class.java).adapter.isEnabled
-
     /** Pairing mengikuti Bluetooth selama Activity terlihat. */
-    private fun watchBluetooth(shown: Boolean) {
-        if (shown) {
-            ContextCompat.registerReceiver(
-                this,
-                bluetoothState,
-                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-            // Bisa sudah dinyalakan atau dimatikan selagi Activity tidak terlihat.
-            real?.dispatch(PhoneAction.BluetoothChanged(bluetoothOn()))
-        } else {
-            unregisterReceiver(bluetoothState)
-        }
-    }
+    private val bluetooth = BluetoothFollower(this) { on -> real?.dispatch(PhoneAction.BluetoothChanged(on)) }
 
     override fun grant(step: Step) = permissions.grant(step)
 
@@ -191,21 +168,11 @@ class MainActivity :
     override fun endSession() = SessionService.stop(this)
 
     override fun openCamera() {
-        launchCamera()
+        openCameraApp()
     }
 
-    /** Membuka aplikasi kamera bawaan; false (dengan pemberitahuan) bila tidak ada. */
-    private fun launchCamera(): Boolean =
-        try {
-            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.no_camera_app, Toast.LENGTH_LONG).show()
-            false
-        }
-
     override fun calibrate() {
-        if (!launchCamera()) return
+        if (!openCameraApp()) return
         // Hasilnya datang sesudah Activity ini tertutup kamera, jadi yang menyimpan bukan Activity.
         val store = calibrations
         CameraController.calibrate { point -> point?.let(store::save) }
@@ -214,11 +181,6 @@ class MainActivity :
     override fun onResume() {
         super.onResume()
         readPermissions()
-    }
-
-    override fun onDestroy() {
-        real?.let { if (it.effects === this) it.effects = null }
-        super.onDestroy()
     }
 
     private fun readPermissions() {
@@ -241,12 +203,18 @@ class MainActivity :
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 // Melipat HP membuat ulang Activity; pairing yang sedang jalan jangan diputus karenanya.
-                if (event == Lifecycle.Event.ON_START) {
-                    real?.visible(true)
-                    watchBluetooth(true)
-                } else if (event == Lifecycle.Event.ON_STOP) {
-                    watchBluetooth(false)
-                    if (!isChangingConfigurations) real?.visible(false)
+                when (event) {
+                    // visible(true) dulu: keadaan Bluetooth yang dibaca sesudahnya berlaku untuk layar ini.
+                    Lifecycle.Event.ON_START -> {
+                        real?.visible(true)
+                        bluetooth.start()
+                    }
+                    Lifecycle.Event.ON_STOP -> {
+                        bluetooth.stop()
+                        if (!isChangingConfigurations) real?.visible(false)
+                    }
+                    Lifecycle.Event.ON_DESTROY -> real?.let { if (it.effects === this) it.effects = null }
+                    else -> Unit
                 }
             },
         )
@@ -285,15 +253,7 @@ private fun PhoneContent(
     when (val screen = state.screen) {
         is PhoneScreen.Onboarding -> OnboardingScreen(screen) { act(PhoneAction.GrantStep) }
         is PhoneScreen.Pairing -> PairingScreen(screen, { act(PhoneAction.Pair) }, { act(PhoneAction.SearchAgain) })
-        PhoneScreen.SessionPanel ->
-            SessionScreen(
-                state.session,
-                state.pairedWatch,
-                { act(PhoneAction.StartSession) },
-                { act(PhoneAction.EndSession) },
-                { act(PhoneAction.ForgetWatch) }.takeIf { state.pairedWatch != null },
-                { act(PhoneAction.OpenCalibration) }.takeIf { Feature.CALIBRATION in state.features },
-            )
+        PhoneScreen.SessionPanel -> SessionScreen(state, act)
         is PhoneScreen.Calibrate -> CalibrationScreen(screen.calibrated, act)
     }
 }

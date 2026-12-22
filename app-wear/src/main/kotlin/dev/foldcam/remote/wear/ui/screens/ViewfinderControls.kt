@@ -138,7 +138,11 @@ private fun ModePill(
         )
     Box(modifier.size(FoldDimens.SideButton * 2, FoldDimens.SideButton), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.size(PILL_WIDTH, PILL_HEIGHT).clip(CircleShape).background(Scrim).padding(horizontal = 2.dp),
+            Modifier
+                .size(PILL_WIDTH, PILL_HEIGHT)
+                .clip(CircleShape)
+                .background(Scrim)
+                .padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {

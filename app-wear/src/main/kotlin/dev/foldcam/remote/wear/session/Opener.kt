@@ -50,12 +50,7 @@ internal class Opener(
                 }
                 if (asked == epoch) {
                     taken = true
-                    // Tanpa hasil dan sudah ada permintaan menunggu: layar tidak perlu menampilkan kegagalannya.
-                    val empty = !outdated && (opened == null || opened == WatchOpened.NotPaired)
-                    if (!empty || queued == null) {
-                        queued = null
-                        settle(opened, outdated)
-                    }
+                    deliver(opened, outdated)
                 }
             } finally {
                 running = null
@@ -66,6 +61,17 @@ internal class Opener(
                 }
             }
         }
+    }
+
+    /** Tanpa hasil dan sudah ada permintaan menunggu: layar tidak perlu menampilkan kegagalannya. */
+    private fun deliver(
+        opened: WatchOpened?,
+        outdated: Boolean,
+    ) {
+        val empty = !outdated && (opened == null || opened == WatchOpened.NotPaired)
+        if (empty && queued != null) return
+        queued = null
+        settle(opened, outdated)
     }
 
     fun abandon() {

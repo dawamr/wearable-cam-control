@@ -13,7 +13,6 @@ fun demoSession(
         phase = phase,
         transport = TransportKind.WIFI.takeIf { live },
         fps = SAMPLE_FPS.takeIf { live },
-        latencyMs = null,
         posture = Posture.FLEX.takeIf { foldable },
         watchName = SAMPLE_WATCH,
     )

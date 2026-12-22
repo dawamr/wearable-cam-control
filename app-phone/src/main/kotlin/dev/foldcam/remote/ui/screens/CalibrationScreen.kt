@@ -16,7 +16,14 @@ fun CalibrationScreen(
     act: (PhoneAction) -> Unit,
 ) {
     BackHandler { act(PhoneAction.Back) }
-    Page(stringResource(R.string.calibration_title)) {
+    Page(
+        stringResource(R.string.calibration_title),
+        bottom = {
+            PrimaryButton(stringResource(R.string.calibrate), { act(PhoneAction.StartCalibration) })
+            if (calibrated) SecondaryButton(stringResource(R.string.clear_calibration)) { act(PhoneAction.ClearCalibration) }
+            SecondaryButton(stringResource(R.string.back)) { act(PhoneAction.Back) }
+        },
+    ) {
         Card {
             Text(
                 "● " + stringResource(if (calibrated) R.string.calibration_manual else R.string.calibration_auto),
@@ -25,8 +32,5 @@ fun CalibrationScreen(
             )
             Note(stringResource(R.string.calibration_body))
         }
-        PrimaryButton(stringResource(R.string.calibrate), { act(PhoneAction.StartCalibration) })
-        if (calibrated) SecondaryButton(stringResource(R.string.clear_calibration)) { act(PhoneAction.ClearCalibration) }
-        SecondaryButton(stringResource(R.string.back)) { act(PhoneAction.Back) }
     }
 }

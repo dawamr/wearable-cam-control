@@ -67,7 +67,10 @@ private fun byScreen(
         is PhoneScreen.Onboarding -> state.copy(screen = onboarding(screen, action))
         is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, action))
         // Sesi berjalan terus apa pun layar yang sedang terbuka.
-        PhoneScreen.SessionPanel -> panel(state.session(action), action)
+        PhoneScreen.SessionPanel ->
+            state.session(action).let {
+                if (action == PhoneAction.OpenCalibration) it.copy(screen = PhoneScreen.Calibrate(it.calibrated)) else it
+            }
         is PhoneScreen.Calibrate ->
             state.session(action).let { if (action == PhoneAction.Back) it.copy(screen = PhoneScreen.SessionPanel) else it }
     }
@@ -84,11 +87,6 @@ private fun PhoneUiState.session(action: PhoneAction): PhoneUiState {
         }
     return copy(session = demoSession(next, foldable))
 }
-
-private fun panel(
-    state: PhoneUiState,
-    action: PhoneAction,
-): PhoneUiState = if (action == PhoneAction.OpenCalibration) state.copy(screen = PhoneScreen.Calibrate(state.calibrated)) else state
 
 private fun onboarding(
     screen: PhoneScreen.Onboarding,
@@ -108,18 +106,8 @@ private fun pairing(
     action: PhoneAction,
 ): PhoneScreen =
     when (action) {
-        is PhoneAction.BluetoothChanged ->
-            when {
-                !action.on -> PhoneScreen.Pairing(null, CODE_SECONDS, null, bluetoothOff = true)
-                screen.bluetoothOff -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
-                else -> screen
-            }
-        PhoneAction.Tick -> {
-            // Tanpa Bluetooth tidak ada kanal, jadi waktunya tidak berjalan.
-            if (screen.bluetoothOff) return screen
-            val left = (screen.secondsLeft - 1).coerceAtLeast(0)
-            screen.copy(secondsLeft = left, waiting = screen.waiting && left > 0)
-        }
+        is PhoneAction.BluetoothChanged -> screen.bluetooth(action.on)
+        PhoneAction.Tick -> screen.tick()
         is PhoneAction.WatchFound ->
             if (screen.secondsLeft > 0) screen.copy(code = action.code, watchName = action.name, waiting = false) else screen
         PhoneAction.WatchLost -> screen.copy(code = null, watchName = null, waiting = false)
@@ -128,3 +116,17 @@ private fun pairing(
             if (screen.secondsLeft > 0 && screen.watchName != null) screen.copy(waiting = true) else screen
         else -> screen
     }
+
+private fun PhoneScreen.Pairing.bluetooth(on: Boolean): PhoneScreen.Pairing =
+    when {
+        !on -> PhoneScreen.Pairing(null, CODE_SECONDS, null, bluetoothOff = true)
+        bluetoothOff -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
+        else -> this
+    }
+
+private fun PhoneScreen.Pairing.tick(): PhoneScreen.Pairing {
+    // Tanpa Bluetooth tidak ada kanal, jadi waktunya tidak berjalan.
+    if (bluetoothOff) return this
+    val left = (secondsLeft - 1).coerceAtLeast(0)
+    return copy(secondsLeft = left, waiting = waiting && left > 0)
+}

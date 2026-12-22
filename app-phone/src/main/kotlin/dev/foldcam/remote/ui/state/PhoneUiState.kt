@@ -12,7 +12,6 @@ data class Session(
     val phase: SessionPhase,
     val transport: TransportKind?,
     val fps: Int?,
-    val latencyMs: Int?,
     val posture: Posture?,
     val watchName: String,
 )

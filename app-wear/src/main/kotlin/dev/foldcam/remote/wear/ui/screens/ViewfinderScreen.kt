@@ -45,7 +45,6 @@ import dev.foldcam.remote.design.FoldDimens
 import dev.foldcam.remote.design.StateRing
 import dev.foldcam.remote.design.rememberTapGuard
 import dev.foldcam.remote.wear.R
-import dev.foldcam.remote.wear.ui.state.CaptureMode
 import dev.foldcam.remote.wear.ui.state.FailReason
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
 import dev.foldcam.remote.wear.ui.state.Viewfinder

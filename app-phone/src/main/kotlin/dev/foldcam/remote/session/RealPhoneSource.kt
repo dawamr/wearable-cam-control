@@ -98,20 +98,12 @@ class RealPhoneSource(
                 (current.value.screen as? PhoneScreen.Onboarding)?.let { effects?.grant(it.step) }
             PhoneAction.StartSession -> effects?.startSession()
             PhoneAction.EndSession -> effects?.endSession()
-            PhoneAction.ForgetWatch -> {
-                // Sesi tanpa jam tidak bisa dipakai, dan panel yang memuat "Akhiri sesi" ikut hilang.
-                if (current.value.session.phase != SessionPhase.IDLE) effects?.endSession()
-                registry.forget()
-            }
+            PhoneAction.ForgetWatch -> forget()
             PhoneAction.OpenCamera -> effects?.openCamera()
             is PhoneAction.BluetoothChanged -> bluetooth(action)
             PhoneAction.StartCalibration -> effects?.calibrate()
             PhoneAction.ClearCalibration -> calibration.clear()
-            PhoneAction.Pair -> {
-                val before = current.value
-                apply(action)
-                if (current.value != before) (before.screen as? PhoneScreen.Pairing)?.code?.let { door?.confirm(it) }
-            }
+            PhoneAction.Pair -> pair()
             PhoneAction.SearchAgain -> {
                 // Layar tanpa jam menutup kanal lama; apply membuka yang baru.
                 closeDoor()
@@ -124,6 +116,18 @@ class RealPhoneSource(
             -> apply(action)
             else -> Unit
         }
+    }
+
+    /** Sesi tanpa jam tidak bisa dipakai, dan panel yang memuat "Akhiri sesi" ikut hilang. */
+    private fun forget() {
+        if (current.value.session.phase != SessionPhase.IDLE) effects?.endSession()
+        registry.forget()
+    }
+
+    private fun pair() {
+        val before = current.value
+        apply(PhoneAction.Pair)
+        if (current.value != before) (before.screen as? PhoneScreen.Pairing)?.code?.let { door?.confirm(it) }
     }
 
     /** Hanya berarti di layar pairing: kanalnya mati bersama Bluetooth. */
@@ -196,5 +200,5 @@ private fun SessionState.toUi(): Session {
             SessionState.Waiting -> SessionPhase.CONNECTING
             is SessionState.Streaming -> SessionPhase.STREAMING
         }
-    return Session(phase, streaming?.transport, streaming?.fps, latencyMs = null, posture = null, watchName = "")
+    return Session(phase, streaming?.transport, streaming?.fps, posture = null, watchName = "")
 }

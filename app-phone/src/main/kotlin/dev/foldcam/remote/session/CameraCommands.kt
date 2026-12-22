@@ -90,16 +90,21 @@ class CameraCommands(
     private fun lens(
         now: ControlMessage.Camera,
         lens: String,
+    ): String? = if (now.lens == lens) null else choose(now.mode, lens, Budget())
+
+    private fun choose(
+        mode: CameraMode,
+        lens: String,
+        budget: Budget,
     ): String? {
-        if (now.lens == lens) return null
-        val budget = Budget()
-        var failed = camera.tapLens(lens)
-        if (failed == FailureReason.NOT_FOUND) failed = revealed(lens, budget)
-        if (failed == FailureReason.NOT_FOUND) {
-            camera.forgetLenses(now.mode)
-            return FailureReason.LENS_HIDDEN
+        val first = camera.tapLens(lens)
+        val failed = if (first == FailureReason.NOT_FOUND) revealed(lens, budget) else first
+        return if (failed == FailureReason.NOT_FOUND) {
+            camera.forgetLenses(mode)
+            FailureReason.LENS_HIDDEN
+        } else {
+            failed ?: budget.await { it.lens == lens }.failure
         }
-        return failed ?: budget.await { it.lens == lens }.failure
     }
 
     /** Membuka panel lalu menekan [lens] begitu chipnya muncul. */

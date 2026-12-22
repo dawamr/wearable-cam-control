@@ -2,40 +2,115 @@ package dev.foldcam.remote.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.foldcam.remote.R
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.design.FoldDimens
+import dev.foldcam.remote.design.StateRing
 import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.design.rememberTapGuard
-import dev.foldcam.remote.ui.state.Posture
+import dev.foldcam.remote.ui.state.Feature
+import dev.foldcam.remote.ui.state.PhoneAction
+import dev.foldcam.remote.ui.state.PhoneUiState
 import dev.foldcam.remote.ui.state.Session
 import dev.foldcam.remote.ui.state.SessionPhase
 
-private const val UNKNOWN = "—"
+private val DIAL = 224.dp
+private val RING = 6.dp
+private const val SPIN_ARC = 0.24f
+private const val TRACK = 0.25f
 
-fun Posture.label(): Int =
-    when (this) {
-        Posture.CLOSED -> R.string.posture_closed
-        Posture.FLEX -> R.string.posture_flex
-        Posture.OPEN -> R.string.posture_open
+/** Satu status dan satu tombol utama; sisanya baris setelan. */
+@Composable
+fun SessionScreen(
+    state: PhoneUiState,
+    act: (PhoneAction) -> Unit,
+) {
+    val watch = state.pairedWatch
+    val idle = state.session.phase == SessionPhase.IDLE
+    // "Akhiri sesi" muncul di tempat "Mulai sesi", jadi ketuk ganda tidak boleh mengenai keduanya.
+    val guard = rememberTapGuard(idle)
+    Page(
+        stringResource(R.string.app_name),
+        bottom = {
+            if (idle) {
+                PrimaryButton(stringResource(R.string.start_session), { guard { act(PhoneAction.StartSession) } })
+            } else {
+                PrimaryButton(stringResource(R.string.open_camera), { guard { act(PhoneAction.OpenCamera) } })
+                SecondaryButton(stringResource(R.string.end_session)) { guard { act(PhoneAction.EndSession) } }
+            }
+        },
+    ) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            StatusDial(state.session, watch.orEmpty())
+        }
+        if (Feature.CALIBRATION in state.features) {
+            SettingRow(
+                stringResource(R.string.calibration),
+                stringResource(if (state.calibrated) R.string.calibration_manual else R.string.calibration_auto),
+            ) { act(PhoneAction.OpenCalibration) }
+        }
+        if (watch != null) {
+            SettingRow(stringResource(R.string.row_watch), watch) { act(PhoneAction.AskForgetWatch) }
+        }
     }
+    if (state.askingForget && watch != null) ForgetSheet(watch, endsSession = !idle, act)
+}
 
-private fun SessionPhase.label(): Int =
+/** Keadaan sesi sebagai satu lingkaran: cincin, judul, dan satu baris kecil. */
+@Composable
+fun StatusDial(
+    session: Session,
+    watchName: String,
+) {
+    Box(Modifier.size(DIAL).clip(CircleShape).background(FoldColors.Panel), contentAlignment = Alignment.Center) {
+        StateRing(FoldColors.Muted.copy(alpha = TRACK), width = RING)
+        when (session.phase) {
+            SessionPhase.IDLE -> StateRing(FoldColors.Muted, width = RING)
+            SessionPhase.CONNECTING, SessionPhase.RECONNECTING ->
+                StateRing(FoldColors.Signal, SPIN_ARC, spinning = true, width = RING)
+            SessionPhase.STREAMING -> StateRing(FoldColors.Live, width = RING)
+            SessionPhase.RECORDING -> StateRing(FoldColors.Rec, width = RING)
+        }
+        Column(
+            Modifier.padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                stringResource(session.phase.title()),
+                fontSize = 20.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = FoldColors.Text,
+                textAlign = TextAlign.Center,
+            )
+            Text(detail(session, watchName), fontSize = 14.sp, color = FoldColors.Muted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+private fun SessionPhase.title(): Int =
     when (this) {
         SessionPhase.IDLE -> R.string.phase_idle
         SessionPhase.CONNECTING -> R.string.phase_connecting
@@ -44,67 +119,59 @@ private fun SessionPhase.label(): Int =
         SessionPhase.RECONNECTING -> R.string.phase_reconnecting
     }
 
-private fun SessionPhase.color() =
-    when (this) {
-        SessionPhase.IDLE -> FoldColors.Muted
-        SessionPhase.STREAMING -> FoldColors.Live
-        SessionPhase.RECORDING -> FoldColors.Rec
-        SessionPhase.CONNECTING, SessionPhase.RECONNECTING -> FoldColors.Amber
+@Composable
+private fun detail(
+    session: Session,
+    watchName: String,
+): String =
+    when (session.phase) {
+        SessionPhase.IDLE -> stringResource(R.string.dial_paired)
+        SessionPhase.CONNECTING -> stringResource(R.string.dial_open_watch)
+        SessionPhase.STREAMING, SessionPhase.RECORDING -> live(session)
+        SessionPhase.RECONNECTING -> watchName
     }
 
+/** Jalur dan fps preview; kosong selama belum ada yang dilaporkan. */
 @Composable
-fun SessionScreen(
-    session: Session,
-    watchName: String?,
-    onStart: () -> Unit,
-    onEnd: () -> Unit,
-    onForget: (() -> Unit)?,
-    onCalibrate: (() -> Unit)?,
-) {
-    Page(watchName ?: stringResource(R.string.app_name)) {
-        Text("● " + stringResource(session.phase.label()), color = session.phase.color(), fontWeight = FontWeight.Bold)
-        val transport =
-            session.transport?.let {
-                stringResource(if (it == TransportKind.WIFI) R.string.wifi else R.string.bluetooth_name)
-            }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(R.string.tile_transport, transport ?: UNKNOWN)
-            Tile(R.string.tile_preview, session.fps?.let { stringResource(R.string.fps_value, it) } ?: UNKNOWN)
+private fun live(session: Session): String {
+    val name =
+        session.transport?.let {
+            stringResource(if (it == TransportKind.WIFI) R.string.wifi else R.string.bluetooth_name)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(R.string.tile_latency, session.latencyMs?.let { stringResource(R.string.ms_value, it) } ?: UNKNOWN)
-            session.posture?.let { Tile(R.string.tile_posture, stringResource(it.label())) }
-        }
-        Card {
-            Text("✓ " + stringResource(R.string.camera_row), color = FoldColors.Text, fontWeight = FontWeight.Bold)
-            Note(stringResource(R.string.camera_row_why))
-        }
-        val idle = session.phase == SessionPhase.IDLE
-        val guard = rememberTapGuard(idle)
-        if (idle) {
-            PrimaryButton(stringResource(R.string.start_session), { guard(onStart) })
-        } else {
-            PrimaryButton(stringResource(R.string.end_session), { guard(onEnd) })
-        }
-        onCalibrate?.let { SecondaryButton(stringResource(R.string.calibration), it) }
-        onForget?.let { SecondaryButton(stringResource(R.string.forget_watch), it) }
+    val fps = session.fps
+    return when {
+        name == null -> ""
+        fps == null -> name
+        else -> stringResource(R.string.dial_live, name, fps)
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RowScope.Tile(
-    label: Int,
-    value: String,
+private fun ForgetSheet(
+    watch: String,
+    endsSession: Boolean,
+    act: (PhoneAction) -> Unit,
 ) {
-    Column(
-        Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(FoldDimens.Corner))
-            .background(FoldColors.Panel)
-            .padding(16.dp),
+    ModalBottomSheet(
+        onDismissRequest = { act(PhoneAction.KeepWatch) },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = FoldColors.Panel,
     ) {
-        Text(stringResource(label), fontSize = 12.sp, color = FoldColors.Muted)
-        Text(value, fontSize = 24.sp, fontFamily = FontFamily.Monospace, color = FoldColors.Text)
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(FoldDimens.PhonePadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(R.string.forget_title, watch),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = FoldColors.Text,
+            )
+            Note(stringResource(R.string.forget_body))
+            if (endsSession) Note(stringResource(R.string.forget_ends_session))
+            PrimaryButton(stringResource(R.string.forget_watch), { act(PhoneAction.ForgetWatch) })
+            SecondaryButton(stringResource(R.string.cancel)) { act(PhoneAction.KeepWatch) }
+        }
     }
 }
