@@ -1,6 +1,6 @@
 # Hasil spike M0
 
-Status: uji perangkat berjalan (22 Desember 2026).
+Status: selesai (22 Desember 2026). Keputusan pemilik: fungsi sudah jalan, lanjut ke desain UI. Latency tidak diukur.
 
 ## Perangkat
 
