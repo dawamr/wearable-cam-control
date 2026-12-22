@@ -102,6 +102,11 @@ internal class ScreenShare(
         closed.await()
     }
 
+    /** Memutus penonton, mis. karena kanal kontrolnya mati. */
+    fun drop() {
+        synchronized(lock) { owner?.close() }
+    }
+
     /** Frame yang dikirim sejak panggilan sebelumnya. */
     fun takeSentCount(): Int = synchronized(lock) { sender?.takeSentCount() ?: 0 }
 

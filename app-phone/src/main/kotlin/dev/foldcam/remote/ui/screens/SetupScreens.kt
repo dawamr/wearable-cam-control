@@ -93,7 +93,11 @@ fun PairingScreen(
                 color = FoldColors.Text,
             )
         }
-        PrimaryButton(stringResource(R.string.pair), onPair, enabled = !expired && screen.watchName != null)
+        PrimaryButton(
+            stringResource(if (screen.waiting) R.string.pair_waiting else R.string.pair),
+            onPair,
+            enabled = !expired && !screen.waiting && screen.watchName != null,
+        )
         SecondaryButton(stringResource(R.string.search_again), onSearchAgain)
     }
 }

@@ -18,10 +18,15 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import dagger.hilt.android.AndroidEntryPoint
-import dev.foldcam.remote.BuildConfig
 import dev.foldcam.remote.R
 import dev.foldcam.remote.camera.CameraController
 import dev.foldcam.remote.transport.CommandLedger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 import kotlin.concurrent.thread
@@ -31,6 +36,12 @@ import kotlin.concurrent.thread
 class SessionService : Service() {
     @Inject
     lateinit var manager: SessionManager
+
+    @Inject
+    lateinit var watches: WatchRegistry
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var control: ControlServer? = null
 
     private var share: ScreenShare? = null
     private var links: PhoneLinks? = null
@@ -80,13 +91,26 @@ class SessionService : Service() {
         share = screen
         manager.captureStarted()
         CameraController.keepScreenOn(true)
-        val doors = PhoneLinks(this, BuildConfig.LINK_TOKEN)
-        val control =
-            ControlServer(doors::wifiHost, ::batteryPercent, CommandLedger()) {
+        val doors =
+            PhoneLinks(this) { id ->
+                watches.watch.value
+                    ?.takeIf { it.id == id }
+                    ?.key
+            }
+        val server =
+            ControlServer(doors::wifiHost, ::batteryPercent, CommandLedger(), onDead = screen::drop) {
                 runBlocking { CameraController.pressShutter() }
             }
-        doors.start(screen::serve, control::serve)
+        doors.start(screen::serve, server::serve)
         links = doors
+        control = server
+        // Jam dilupakan atau diganti: sambungan yang sedang jalan diputus.
+        scope.launch {
+            watches.watch.drop(1).collect {
+                server.drop()
+                screen.drop()
+            }
+        }
         ContextCompat.registerReceiver(
             this,
             bluetooth,
@@ -112,10 +136,13 @@ class SessionService : Service() {
     override fun onDestroy() {
         if (links != null) unregisterReceiver(bluetooth)
         rate?.interrupt()
+        scope.cancel()
+        control?.bye()
         links?.close()
         share?.close()
         links = null
         share = null
+        control = null
         CameraController.keepScreenOn(false)
         manager.captureStopped()
         super.onDestroy()

@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import dev.foldcam.remote.protocol.Channel
 import dev.foldcam.remote.protocol.Endpoints
 import dev.foldcam.remote.protocol.VideoProfile
 import dev.foldcam.remote.transport.Connection
@@ -23,7 +24,7 @@ private const val HELLO_TIMEOUT_MS = 5_000
 /** Empat pintu masuk jam: video dan kontrol, masing-masing TCP dan RFCOMM. */
 internal class PhoneLinks(
     private val context: Context,
-    private val token: String,
+    private val keyFor: (watchId: String) -> ByteArray?,
 ) : Closeable {
     private val open = mutableListOf<Closeable>()
     private var tcpVideo = false
@@ -32,13 +33,15 @@ internal class PhoneLinks(
 
     fun start(
         video: (VideoProfile, Connection) -> Unit,
-        control: (Connection) -> Unit,
+        control: (Connection, sessionKey: ByteArray) -> Unit,
     ) {
-        tcpVideo = tcp(Endpoints.VIDEO_TCP_PORT) { video(VideoProfile.WIFI, it) }
-        tcp(Endpoints.CONTROL_TCP_PORT, control)
+        tcpVideo = tcp(Endpoints.VIDEO_TCP_PORT, Channel.VIDEO) { connection, _ -> video(VideoProfile.WIFI, connection) }
+        tcp(Endpoints.CONTROL_TCP_PORT, Channel.CONTROL, control)
         openBluetooth = {
-            bluetooth("FoldCam-video", Endpoints.VIDEO_UUID) { video(VideoProfile.BLUETOOTH, it) }
-            bluetooth("FoldCam-control", Endpoints.CONTROL_UUID, control)
+            bluetooth("FoldCam-video", Endpoints.VIDEO_UUID, Channel.VIDEO) { connection, _ ->
+                video(VideoProfile.BLUETOOTH, connection)
+            }
+            bluetooth("FoldCam-control", Endpoints.CONTROL_UUID, Channel.CONTROL, control)
         }
         openBluetooth()
     }
@@ -65,7 +68,8 @@ internal class PhoneLinks(
 
     private fun tcp(
         port: Int,
-        serve: (Connection) -> Unit,
+        channel: Channel,
+        serve: (Connection, ByteArray) -> Unit,
     ): Boolean {
         val socket =
             try {
@@ -82,14 +86,15 @@ internal class PhoneLinks(
             client.soTimeout = HELLO_TIMEOUT_MS
             Connection(client.getInputStream(), client.getOutputStream(), { client.soTimeout = 0 }) { client.close() }
         }
-        open += serveOn(accept, serve) { socket.close() }
+        open += serveOn(accept, channel, serve) { socket.close() }
         return true
     }
 
     private fun bluetooth(
         name: String,
         uuid: UUID,
-        serve: (Connection) -> Unit,
+        channel: Channel,
+        serve: (Connection, ByteArray) -> Unit,
     ) {
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
         val adapter = context.getSystemService(BluetoothManager::class.java).adapter
@@ -105,15 +110,16 @@ internal class PhoneLinks(
             val client = socket.accept()
             Connection(client.inputStream, client.outputStream) { client.close() }
         }
-        radio += serveOn(accept, serve) { socket.close() }
+        radio += serveOn(accept, channel, serve) { socket.close() }
     }
 
     private fun serveOn(
         accept: () -> Connection,
-        serve: (Connection) -> Unit,
+        channel: Channel,
+        serve: (Connection, ByteArray) -> Unit,
         closeSocket: () -> Unit,
     ): Closeable {
-        val server = LinkServer(accept, token, serve).also { it.start() }
+        val server = LinkServer(accept, keyFor, channel, serve).also { it.start() }
         return Closeable {
             server.stop()
             closeSocket()

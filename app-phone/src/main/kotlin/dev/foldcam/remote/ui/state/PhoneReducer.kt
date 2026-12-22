@@ -1,11 +1,8 @@
 package dev.foldcam.remote.ui.state
 
-import dev.foldcam.remote.design.TransportKind
-
 const val SAMPLE_CODE = "482913"
 const val CODE_SECONDS = 120
 const val SAMPLE_WATCH = "Galaxy Watch7"
-private const val SAMPLE_FPS = 28
 
 val defaultMarkers =
     listOf(
@@ -18,21 +15,6 @@ val defaultMarkers =
         Marker("3×", x = 0.65f, y = 0.62f),
     )
 
-fun demoSession(
-    phase: SessionPhase,
-    foldable: Boolean,
-): Session {
-    val live = phase == SessionPhase.STREAMING || phase == SessionPhase.RECORDING
-    return Session(
-        phase = phase,
-        transport = TransportKind.WIFI.takeIf { live },
-        fps = SAMPLE_FPS.takeIf { live },
-        latencyMs = null,
-        posture = Posture.FLEX.takeIf { foldable },
-        watchName = SAMPLE_WATCH,
-    )
-}
-
 /** Satu-satunya tempat transisi layar HP; aksi yang tidak sah dikembalikan tanpa perubahan. */
 fun reduce(
     state: PhoneUiState,
@@ -40,21 +22,40 @@ fun reduce(
 ): PhoneUiState =
     when (action) {
         is PhoneAction.SessionChanged -> state.copy(session = action.session)
-        is PhoneAction.PermissionsRead -> state.copy(screen = permissions(state.screen, action.granted))
+        is PhoneAction.PermissionsRead -> state.copy(screen = permissions(state, action.granted))
+        is PhoneAction.PairedChanged -> paired(state, action.watchName)
+        PhoneAction.ForgetWatch -> paired(state, null)
         else -> byScreen(state, action)
     }
 
 /** Izin pertama yang belum ada menentukan layar, juga bila dicabut sesudah onboarding. */
 private fun permissions(
-    screen: PhoneScreen,
+    state: PhoneUiState,
     granted: Set<Step>,
 ): PhoneScreen {
     val missing = Step.entries.firstOrNull { it !in granted }
     return when {
         missing != null -> PhoneScreen.Onboarding(missing, granted)
-        screen is PhoneScreen.Onboarding -> PhoneScreen.SessionPanel
-        else -> screen
+        state.screen !is PhoneScreen.Onboarding -> state.screen
+        state.pairedWatch == null -> PhoneScreen.Pairing(state.pairingCode, CODE_SECONDS, null)
+        else -> PhoneScreen.SessionPanel
     }
+}
+
+/** Sesudah onboarding, ada tidaknya jam menentukan layar pairing atau panel sesi. */
+private fun paired(
+    state: PhoneUiState,
+    name: String?,
+): PhoneUiState {
+    val screen = state.screen
+    val next =
+        when {
+            screen is PhoneScreen.Onboarding -> screen
+            name != null && screen is PhoneScreen.Pairing -> PhoneScreen.SessionPanel
+            name == null && screen !is PhoneScreen.Pairing -> PhoneScreen.Pairing(state.pairingCode, CODE_SECONDS, null)
+            else -> screen
+        }
+    return state.copy(screen = next, pairedWatch = name)
 }
 
 private fun byScreen(
@@ -63,7 +64,7 @@ private fun byScreen(
 ): PhoneUiState =
     when (val screen = state.screen) {
         is PhoneScreen.Onboarding -> state.copy(screen = onboarding(screen, action))
-        is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, action))
+        is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, state.pairingCode, action))
         // Sesi berjalan terus apa pun layar yang sedang terbuka.
         PhoneScreen.SessionPanel -> panel(state.session(action), action)
         is PhoneScreen.Calibrate -> calibrate(state.session(action), screen, action)
@@ -108,14 +109,20 @@ private fun onboarding(
 
 private fun pairing(
     screen: PhoneScreen.Pairing,
+    nextCode: String,
     action: PhoneAction,
 ): PhoneScreen =
     when (action) {
-        PhoneAction.Tick -> screen.copy(secondsLeft = (screen.secondsLeft - 1).coerceAtLeast(0))
-        PhoneAction.WatchFound -> screen.copy(watchName = SAMPLE_WATCH)
-        PhoneAction.SearchAgain -> PhoneScreen.Pairing(screen.code, CODE_SECONDS, null)
+        PhoneAction.Tick -> {
+            val left = (screen.secondsLeft - 1).coerceAtLeast(0)
+            screen.copy(secondsLeft = left, waiting = screen.waiting && left > 0)
+        }
+        is PhoneAction.WatchFound ->
+            if (screen.secondsLeft > 0) screen.copy(watchName = action.name, waiting = false) else screen
+        PhoneAction.WatchLost -> screen.copy(watchName = null, waiting = false)
+        PhoneAction.SearchAgain -> PhoneScreen.Pairing(nextCode, CODE_SECONDS, null)
         PhoneAction.Pair ->
-            if (screen.secondsLeft > 0 && screen.watchName != null) PhoneScreen.SessionPanel else screen
+            if (screen.secondsLeft > 0 && screen.watchName != null) screen.copy(waiting = true) else screen
         else -> screen
     }
 

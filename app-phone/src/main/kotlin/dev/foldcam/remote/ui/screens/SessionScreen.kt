@@ -55,11 +55,13 @@ private fun SessionPhase.color() =
 @Composable
 fun SessionScreen(
     session: Session,
+    watchName: String?,
     onStart: () -> Unit,
     onEnd: () -> Unit,
+    onForget: (() -> Unit)?,
     onCalibrate: (() -> Unit)?,
 ) {
-    Page(session.watchName.ifEmpty { stringResource(R.string.app_name) }) {
+    Page(watchName ?: stringResource(R.string.app_name)) {
         Text("● " + stringResource(session.phase.label()), color = session.phase.color(), fontWeight = FontWeight.Bold)
         val transport =
             session.transport?.let {
@@ -85,6 +87,7 @@ fun SessionScreen(
             PrimaryButton(stringResource(R.string.end_session), { guard(onEnd) })
         }
         onCalibrate?.let { SecondaryButton(stringResource(R.string.calibration), it) }
+        onForget?.let { SecondaryButton(stringResource(R.string.forget_watch), it) }
     }
 }
 

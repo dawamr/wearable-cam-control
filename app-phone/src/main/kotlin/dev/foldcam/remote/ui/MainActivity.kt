@@ -2,6 +2,7 @@ package dev.foldcam.remote.ui
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -27,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +42,8 @@ import dev.foldcam.remote.session.PhoneEffects
 import dev.foldcam.remote.session.RealPhoneSource
 import dev.foldcam.remote.session.SessionManager
 import dev.foldcam.remote.session.SessionService
+import dev.foldcam.remote.session.WatchRegistry
+import dev.foldcam.remote.session.bluetoothPairing
 import dev.foldcam.remote.ui.screens.CalibrationScreen
 import dev.foldcam.remote.ui.screens.OnboardingScreen
 import dev.foldcam.remote.ui.screens.Page
@@ -63,10 +68,14 @@ class PhoneViewModel : ViewModel() {
         scene: String?,
         foldable: Boolean,
         sessions: SessionManager,
+        watches: WatchRegistry,
+        app: Context,
     ): PhoneSource =
         source ?: (
             phoneScenes(foldable)[scene]?.let { FakePhoneSource(viewModelScope, it) }
-                ?: RealPhoneSource(viewModelScope, sessions.state, foldable)
+                ?: RealPhoneSource(viewModelScope, sessions.state, foldable, watches, { code, events ->
+                    bluetoothPairing(app, code, events)
+                })
         ).also { source = it }
 
     fun open(state: PhoneUiState) {
@@ -81,6 +90,9 @@ class MainActivity :
     @Inject
     lateinit var sessions: SessionManager
 
+    @Inject
+    lateinit var watches: WatchRegistry
+
     private val permissions by lazy { Permissions(this, ::readPermissions) }
     private var real: RealPhoneSource? = null
     private val consent =
@@ -94,7 +106,18 @@ class MainActivity :
             if (result.resultCode == RESULT_OK) askCapture()
         }
 
+    private val enableForPairing =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) real?.dispatch(PhoneAction.SearchAgain)
+        }
+
     override fun grant(step: Step) = permissions.grant(step)
+
+    override fun startPairing() {
+        if (!getSystemService(BluetoothManager::class.java).adapter.isEnabled) {
+            enableForPairing.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        }
+    }
 
     /** Jam memulai lewat Bluetooth, jadi nyalakan dulu sebelum meminta rekam layar. */
     override fun startSession() {
@@ -143,13 +166,22 @@ class MainActivity :
         val foldable = packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
         // Peluncur izin harus terdaftar sebelum Activity dimulai.
         permissions.hashCode()
-        real = model.source(scene, foldable, sessions) as? RealPhoneSource
+        real = model.source(scene, foldable, sessions, watches, applicationContext) as? RealPhoneSource
         real?.effects = this
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                // Melipat HP membuat ulang Activity; pairing yang sedang jalan jangan diputus karenanya.
+                when {
+                    event == Lifecycle.Event.ON_START -> real?.visible(true)
+                    event == Lifecycle.Event.ON_STOP && !isChangingConfigurations -> real?.visible(false)
+                }
+            },
+        )
         setContent {
             FoldCamTheme {
                 var picking by remember { mutableStateOf(false) }
                 var generation by remember { mutableStateOf(0) }
-                val source = remember(generation) { model.source(scene, foldable, sessions) }
+                val source = remember(generation) { model.source(scene, foldable, sessions, watches, applicationContext) }
                 val state by source.state.collectAsStateWithLifecycle()
                 Box(Modifier.fillMaxSize().background(FoldColors.Black)) {
                     if (picking) {
@@ -183,8 +215,10 @@ private fun PhoneContent(
         PhoneScreen.SessionPanel ->
             SessionScreen(
                 state.session,
+                state.pairedWatch,
                 { act(PhoneAction.StartSession) },
                 { act(PhoneAction.EndSession) },
+                { act(PhoneAction.ForgetWatch) }.takeIf { state.pairedWatch != null },
                 { act(PhoneAction.OpenCalibration) }.takeIf { Feature.CALIBRATION in state.features },
             )
         is PhoneScreen.Calibrate -> CalibrationScreen(screen.calibration, act)

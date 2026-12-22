@@ -17,12 +17,14 @@
     <string name="step_background">Berjalan di latar</string>
     <string name="step_background_why">Sebagian HP membekukan FoldCam di belakang kamera. Izinkan agar tetap berjalan.</string>
     <string name="pairing_title">Pasangkan jam</string>
-    <string name="pairing_body">Buka FoldCam di jam, lalu cocokkan kode ini.</string>
-    <string name="code_expires">Kode berlaku %1$d detik · token disimpan lokal</string>
+    <string name="pairing_body">Buka FoldCam di jam. Bila kodenya sama, tekan Cocok di jam dan Pasangkan di sini.</string>
+    <string name="code_expires">Kode berlaku %1$d detik · kunci hanya ada di HP dan jam</string>
     <string name="code_expired">Kode kedaluwarsa. Cari ulang untuk kode baru.</string>
     <string name="watch_found">%1$s · ditemukan lewat Bluetooth</string>
     <string name="watch_searching">Mencari jam…</string>
     <string name="pair">Pasangkan</string>
+    <string name="pair_waiting">Menunggu jam…</string>
+    <string name="forget_watch">Lupakan jam</string>
     <string name="search_again">Cari ulang</string>
     <string name="phase_idle">Sesi mati</string>
     <string name="phase_connecting">Menunggu jam…</string>

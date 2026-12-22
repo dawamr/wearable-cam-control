@@ -17,12 +17,14 @@
     <string name="step_background">Run in background</string>
     <string name="step_background_why">Some phones freeze FoldCam behind the camera. Allow it to keep running.</string>
     <string name="pairing_title">Pair your watch</string>
-    <string name="pairing_body">Open FoldCam on the watch and compare this code.</string>
-    <string name="code_expires">Code valid for %1$d s · token stays on this phone</string>
+    <string name="pairing_body">Open FoldCam on the watch. If both codes match, press Match on the watch and Pair here.</string>
+    <string name="code_expires">Code valid for %1$d s · the key stays on your phone and watch</string>
     <string name="code_expired">Code expired. Search again for a new one.</string>
     <string name="watch_found">%1$s · found via Bluetooth</string>
     <string name="watch_searching">Looking for your watch…</string>
     <string name="pair">Pair</string>
+    <string name="pair_waiting">Waiting for the watch…</string>
+    <string name="forget_watch">Forget watch</string>
     <string name="search_again">Search again</string>
     <string name="phase_idle">Session off</string>
     <string name="phase_connecting">Waiting for the watch…</string>

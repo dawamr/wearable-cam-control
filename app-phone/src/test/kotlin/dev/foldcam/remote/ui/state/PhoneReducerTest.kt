@@ -109,4 +109,42 @@ class PhoneReducerTest {
         val saved = start.act(PhoneAction.OpenCalibration, PhoneAction.SaveCalibration)
         assertEquals(start.screen to start.session, saved.screen to saved.session)
     }
+
+    private val allSteps = Step.entries.toSet()
+
+    @Test
+    fun unpairedPhoneShowsPairingAfterPermissions() {
+        val unpaired = onboarding().act(PhoneAction.PermissionsRead(allSteps))
+        assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null), unpaired.screen)
+
+        val paired = onboarding().act(PhoneAction.PairedChanged("Watch"), PhoneAction.PermissionsRead(allSteps))
+        assertEquals(PhoneScreen.SessionPanel, paired.screen)
+    }
+
+    @Test
+    fun forgettingReturnsToPairing() {
+        val paired = session(SessionPhase.STREAMING).act(PhoneAction.PairedChanged("Watch"))
+        val forgotten = paired.act(PhoneAction.ForgetWatch)
+
+        assertNull(forgotten.pairedWatch)
+        assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null), forgotten.screen)
+    }
+
+    @Test
+    fun expiredCodeCannotPair() {
+        var state = PhoneUiState(PhoneScreen.Pairing(SAMPLE_CODE, 1, "Watch"), true)
+        state = state.act(PhoneAction.Tick, PhoneAction.Pair)
+
+        assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, 0, "Watch"), state.screen)
+    }
+
+    @Test
+    fun pairWaitsForTheWatchAndResetsWhenItLeaves() {
+        val found = PhoneUiState(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null), true)
+        val waiting = found.act(PhoneAction.WatchFound("Watch"), PhoneAction.Pair)
+        assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, "Watch", waiting = true), waiting.screen)
+
+        assertEquals(found.screen, waiting.act(PhoneAction.WatchLost).screen)
+        assertEquals(PhoneScreen.SessionPanel, waiting.act(PhoneAction.PairedChanged("Watch")).screen)
+    }
 }

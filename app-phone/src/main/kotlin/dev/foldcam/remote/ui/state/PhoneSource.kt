@@ -47,7 +47,11 @@ class FakePhoneSource(
         val follow =
             when {
                 action == PhoneAction.StartSession -> PhoneAction.Connected
-                screen is PhoneScreen.Pairing && screen.watchName == null && action != PhoneAction.Tick -> PhoneAction.WatchFound
+                action == PhoneAction.Pair -> PhoneAction.PairedChanged(SAMPLE_WATCH)
+                screen is PhoneScreen.Pairing && screen.watchName == null && action != PhoneAction.Tick ->
+                    PhoneAction.WatchFound(
+                        SAMPLE_WATCH,
+                    )
                 else -> return
             }
         scope.launch {

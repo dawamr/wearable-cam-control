@@ -38,6 +38,8 @@ sealed interface PhoneScreen {
         val code: String,
         val secondsLeft: Int,
         val watchName: String?,
+        /** Pasangkan sudah ditekan; menunggu jam setuju. */
+        val waiting: Boolean = false,
     ) : PhoneScreen
 
     data object SessionPanel : PhoneScreen
@@ -56,6 +58,10 @@ data class PhoneUiState(
     val session: Session = demoSession(SessionPhase.IDLE, foldable),
     val savedMarkers: Map<Posture?, List<Marker>> = emptyMap(),
     val features: Set<Feature> = Feature.entries.toSet(),
+    /** Nama jam yang dipasangkan; null berarti belum ada. */
+    val pairedWatch: String? = null,
+    /** Kode untuk layar pairing berikutnya. */
+    val pairingCode: String = SAMPLE_CODE,
 )
 
 sealed interface PhoneAction {
@@ -70,7 +76,18 @@ sealed interface PhoneAction {
         val session: Session,
     ) : PhoneAction
 
-    data object WatchFound : PhoneAction
+    data class WatchFound(
+        val name: String,
+    ) : PhoneAction
+
+    /** Jam yang meminta pairing pergi sebelum selesai. */
+    data object WatchLost : PhoneAction
+
+    data class PairedChanged(
+        val watchName: String?,
+    ) : PhoneAction
+
+    data object ForgetWatch : PhoneAction
 
     data object Pair : PhoneAction
 
