@@ -25,7 +25,7 @@
     <string name="pair">Pasangkan</string>
     <string name="search_again">Cari ulang</string>
     <string name="phase_idle">Sesi mati</string>
-    <string name="phase_connecting">Menghubungkan…</string>
+    <string name="phase_connecting">Menunggu jam…</string>
     <string name="phase_streaming">Preview tampil di jam</string>
     <string name="phase_recording">Merekam video</string>
     <string name="phase_reconnecting">Menyambung ulang…</string>
@@ -55,4 +55,6 @@
     <string name="marker_lens">Lensa %1$s</string>
     <string name="save">Simpan profil</string>
     <string name="back">Kembali</string>
+    <string name="session_channel">Sesi FoldCam</string>
+    <string name="session_sharing">FoldCam sedang membagikan layar</string>
 </resources>

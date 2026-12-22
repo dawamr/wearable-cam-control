@@ -54,6 +54,8 @@ dependencies {
     implementation(project(":shared:protocol"))
     implementation(project(":shared:design"))
     implementation(project(":core:camera"))
+    implementation(project(":core:media"))
+    implementation(project(":core:transport"))
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.android)

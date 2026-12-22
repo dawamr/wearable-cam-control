@@ -38,6 +38,29 @@ fun reduce(
     state: PhoneUiState,
     action: PhoneAction,
 ): PhoneUiState =
+    when (action) {
+        is PhoneAction.SessionChanged -> state.copy(session = action.session)
+        is PhoneAction.PermissionsRead -> state.copy(screen = permissions(state.screen, action.granted))
+        else -> byScreen(state, action)
+    }
+
+/** Izin pertama yang belum ada menentukan layar, juga bila dicabut sesudah onboarding. */
+private fun permissions(
+    screen: PhoneScreen,
+    granted: Set<Step>,
+): PhoneScreen {
+    val missing = Step.entries.firstOrNull { it !in granted }
+    return when {
+        missing != null -> PhoneScreen.Onboarding(missing, granted)
+        screen is PhoneScreen.Onboarding -> PhoneScreen.SessionPanel
+        else -> screen
+    }
+}
+
+private fun byScreen(
+    state: PhoneUiState,
+    action: PhoneAction,
+): PhoneUiState =
     when (val screen = state.screen) {
         is PhoneScreen.Onboarding -> state.copy(screen = onboarding(screen, action))
         is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, action))

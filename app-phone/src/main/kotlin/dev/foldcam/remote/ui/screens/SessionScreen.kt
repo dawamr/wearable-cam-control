@@ -57,9 +57,9 @@ fun SessionScreen(
     session: Session,
     onStart: () -> Unit,
     onEnd: () -> Unit,
-    onCalibrate: () -> Unit,
+    onCalibrate: (() -> Unit)?,
 ) {
-    Page(session.watchName) {
+    Page(session.watchName.ifEmpty { stringResource(R.string.app_name) }) {
         Text("● " + stringResource(session.phase.label()), color = session.phase.color(), fontWeight = FontWeight.Bold)
         val transport =
             session.transport?.let {
@@ -84,7 +84,7 @@ fun SessionScreen(
         } else {
             PrimaryButton(stringResource(R.string.end_session), { guard(onEnd) })
         }
-        SecondaryButton(stringResource(R.string.calibration), onCalibrate)
+        onCalibrate?.let { SecondaryButton(stringResource(R.string.calibration), it) }
     }
 }
 

@@ -4,6 +4,7 @@ import dev.foldcam.remote.protocol.ControlCodec
 import dev.foldcam.remote.protocol.ControlMessage
 import dev.foldcam.remote.protocol.PROTOCOL_VERSION
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -19,10 +20,12 @@ class LinkServerTest {
         token: String,
     ) {
         val closed = CountDownLatch(1)
+        val authenticated = CountDownLatch(1)
         val connection =
             Connection(
                 ByteArrayInputStream((ControlCodec.encode(ControlMessage.Hello(PROTOCOL_VERSION, token)) + "\n").toByteArray()),
                 ByteArrayOutputStream(),
+                { authenticated.countDown() },
             ) { closed.countDown() }
 
         fun wasClosed() = closed.await(2, TimeUnit.SECONDS)
@@ -67,5 +70,17 @@ class LinkServerTest {
 
         assertTrue(first.wasClosed())
         assertSame(second.connection, served.poll(2, TimeUnit.SECONDS))
+    }
+
+    // Batas waktu baca untuk hello harus dicabut sebelum kanal dipakai terus-menerus.
+    @Test
+    fun onlyAValidClientIsToldItWasAccepted() {
+        server.start()
+        val bad = connect("wrong")
+        assertTrue(bad.wasClosed())
+        val good = connect("secret")
+
+        assertTrue(good.authenticated.await(2, TimeUnit.SECONDS))
+        assertEquals(1, bad.authenticated.count)
     }
 }

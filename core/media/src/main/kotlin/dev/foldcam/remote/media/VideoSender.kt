@@ -8,6 +8,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /** Layar yang dibagikan; [attach] mengarahkan isinya ke [Surface], atau melepasnya bila null. */
@@ -30,6 +31,7 @@ class VideoSender(
 ) : Closeable {
     private val lock = Any()
     private val closed = AtomicBoolean()
+    private val sent = AtomicInteger()
     private val queue: SendQueue = SendQueue { encoder.requestKeyframe() }
     private val encoder: AvcEncoder = AvcEncoder(profile, queue)
     private val cropper: GlCropper =
@@ -56,6 +58,9 @@ class VideoSender(
         synchronized(lock) { if (!closed.get()) cropper.resize(width, height) }
     }
 
+    /** Frame yang dikirim sejak panggilan sebelumnya. */
+    fun takeSentCount(): Int = sent.getAndSet(0)
+
     override fun close() {
         synchronized(lock) {
             if (!closed.compareAndSet(false, true)) return
@@ -75,6 +80,7 @@ class VideoSender(
             while (!closed.get()) {
                 val frame = queue.take()
                 FrameCodec.write(buffered, frame.header, frame.data)
+                sent.incrementAndGet()
                 queue.recycle(frame)
             }
         } catch (_: InterruptedException) {

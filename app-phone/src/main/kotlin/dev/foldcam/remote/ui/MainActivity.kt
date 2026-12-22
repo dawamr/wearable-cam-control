@@ -2,11 +2,15 @@ package dev.foldcam.remote.ui
 
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.projection.MediaProjectionConfig
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +30,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.foldcam.remote.BuildConfig
 import dev.foldcam.remote.design.FoldColors
+import dev.foldcam.remote.session.Permissions
+import dev.foldcam.remote.session.PhoneEffects
+import dev.foldcam.remote.session.RealPhoneSource
+import dev.foldcam.remote.session.SessionRuntime
+import dev.foldcam.remote.session.SessionService
 import dev.foldcam.remote.ui.screens.CalibrationScreen
 import dev.foldcam.remote.ui.screens.OnboardingScreen
 import dev.foldcam.remote.ui.screens.Page
@@ -33,29 +42,73 @@ import dev.foldcam.remote.ui.screens.PairingScreen
 import dev.foldcam.remote.ui.screens.SecondaryButton
 import dev.foldcam.remote.ui.screens.SessionScreen
 import dev.foldcam.remote.ui.state.FakePhoneSource
+import dev.foldcam.remote.ui.state.Feature
 import dev.foldcam.remote.ui.state.PhoneAction
 import dev.foldcam.remote.ui.state.PhoneScreen
 import dev.foldcam.remote.ui.state.PhoneSource
 import dev.foldcam.remote.ui.state.PhoneUiState
+import dev.foldcam.remote.ui.state.Step
 import dev.foldcam.remote.ui.state.phoneScenes
 
 class PhoneViewModel : ViewModel() {
     private var source: PhoneSource? = null
 
+    /** Data asli, kecuali diminta membuka satu keadaan lewat `--es scene`. */
     fun source(
         scene: String?,
         foldable: Boolean,
-    ): PhoneSource {
-        val scenes = phoneScenes(foldable)
-        return source ?: FakePhoneSource(viewModelScope, scenes[scene] ?: scenes.getValue("onboarding")).also { source = it }
-    }
+    ): PhoneSource =
+        source ?: (
+            phoneScenes(foldable)[scene]?.let { FakePhoneSource(viewModelScope, it) }
+                ?: RealPhoneSource(viewModelScope, SessionRuntime.manager.state, foldable)
+        ).also { source = it }
 
     fun open(state: PhoneUiState) {
         source = FakePhoneSource(viewModelScope, state)
     }
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity :
+    ComponentActivity(),
+    PhoneEffects {
+    private val permissions by lazy { Permissions(this, ::readPermissions) }
+    private var real: RealPhoneSource? = null
+    private val consent =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val data = result.data
+            if (result.resultCode == RESULT_OK && data != null) SessionService.start(this, result.resultCode, data)
+        }
+
+    override fun grant(step: Step) = permissions.grant(step)
+
+    override fun startSession() {
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        // API 34+: hanya "seluruh layar", karena mode satu aplikasi menyembunyikan preview kamera.
+        val intent =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+            } else {
+                manager.createScreenCaptureIntent()
+            }
+        consent.launch(intent)
+    }
+
+    override fun endSession() = SessionService.stop(this)
+
+    override fun onResume() {
+        super.onResume()
+        readPermissions()
+    }
+
+    override fun onDestroy() {
+        real?.let { if (it.effects === this) it.effects = null }
+        super.onDestroy()
+    }
+
+    private fun readPermissions() {
+        real?.dispatch(PhoneAction.PermissionsRead(permissions.granted()))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Aplikasi selalu gelap, jadi ikon status harus terang.
@@ -64,6 +117,10 @@ class MainActivity : ComponentActivity() {
         val model = ViewModelProvider(this)[PhoneViewModel::class.java]
         val scene = intent.getStringExtra("scene")
         val foldable = packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+        // Peluncur izin harus terdaftar sebelum Activity dimulai.
+        permissions.hashCode()
+        real = model.source(scene, foldable) as? RealPhoneSource
+        real?.effects = this
         setContent {
             FoldCamTheme {
                 var picking by remember { mutableStateOf(false) }
@@ -104,7 +161,7 @@ private fun PhoneContent(
                 state.session,
                 { act(PhoneAction.StartSession) },
                 { act(PhoneAction.EndSession) },
-                { act(PhoneAction.OpenCalibration) },
+                { act(PhoneAction.OpenCalibration) }.takeIf { Feature.CALIBRATION in state.features },
             )
         is PhoneScreen.Calibrate -> CalibrationScreen(screen.calibration, act)
     }

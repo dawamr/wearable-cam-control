@@ -119,7 +119,7 @@ class AndroidConnectors(
             opened.tcpNoDelay = true
             receiveBuffer?.let { opened.receiveBufferSize = it }
             opened.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-            val connection = greeted(Connection(opened.getInputStream(), opened.getOutputStream(), ::release))
+            val connection = greeted(Connection(opened.getInputStream(), opened.getOutputStream()) { release() })
             connected = true
             return connection
         } finally {

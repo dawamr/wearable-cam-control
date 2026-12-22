@@ -25,7 +25,7 @@
     <string name="pair">Pair</string>
     <string name="search_again">Search again</string>
     <string name="phase_idle">Session off</string>
-    <string name="phase_connecting">Connecting…</string>
+    <string name="phase_connecting">Waiting for the watch…</string>
     <string name="phase_streaming">Streaming preview to the watch</string>
     <string name="phase_recording">Recording video</string>
     <string name="phase_reconnecting">Reconnecting…</string>
@@ -55,4 +55,6 @@
     <string name="marker_lens">Lens %1$s</string>
     <string name="save">Save profile</string>
     <string name="back">Back</string>
+    <string name="session_channel">FoldCam session</string>
+    <string name="session_sharing">FoldCam is sharing the screen</string>
 </resources>

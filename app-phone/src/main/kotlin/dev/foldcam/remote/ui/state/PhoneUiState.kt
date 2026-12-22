@@ -47,15 +47,28 @@ sealed interface PhoneScreen {
     ) : PhoneScreen
 }
 
+/** Bagian UI yang belum punya fungsi nyata disembunyikan oleh sumber data asli. */
+enum class Feature { PAIRING, CALIBRATION }
+
 data class PhoneUiState(
     val screen: PhoneScreen,
     val foldable: Boolean,
     val session: Session = demoSession(SessionPhase.IDLE, foldable),
     val savedMarkers: Map<Posture?, List<Marker>> = emptyMap(),
+    val features: Set<Feature> = Feature.entries.toSet(),
 )
 
 sealed interface PhoneAction {
     data object GrantStep : PhoneAction
+
+    /** Izin yang saat ini dimiliki menurut sistem. */
+    data class PermissionsRead(
+        val granted: Set<Step>,
+    ) : PhoneAction
+
+    data class SessionChanged(
+        val session: Session,
+    ) : PhoneAction
 
     data object WatchFound : PhoneAction
 

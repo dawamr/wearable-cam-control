@@ -53,6 +53,7 @@ class LinkServer(
         try {
             val hello = ControlCodec.readLine(connection.input)?.let(ControlCodec::decode)
             if (!isValidHello(hello, token)) return
+            connection.onAuthenticated()
             synchronized(lock) {
                 if (stopped) return
                 current?.close()

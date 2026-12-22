@@ -7,6 +7,8 @@ import java.io.OutputStream
 class Connection(
     val input: InputStream,
     val output: OutputStream,
+    /** Dipanggil server sesudah hello klien ini diterima, mis. untuk mencabut batas waktu baca. */
+    val onAuthenticated: () -> Unit = {},
     private val closer: () -> Unit,
 ) : Closeable {
     override fun close() {

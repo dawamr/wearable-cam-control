@@ -1,0 +1,137 @@
+package dev.foldcam.remote.session
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjectionManager
+import android.os.BatteryManager
+import android.os.IBinder
+import dev.foldcam.remote.BuildConfig
+import dev.foldcam.remote.R
+import dev.foldcam.remote.camera.CameraController
+import dev.foldcam.remote.transport.CommandLedger
+import kotlinx.coroutines.runBlocking
+import kotlin.concurrent.thread
+
+/** Memegang berbagi layar dan server selama sesi. */
+class SessionService : Service() {
+    private val manager = SessionRuntime.manager
+    private var share: ScreenShare? = null
+    private var links: PhoneLinks? = null
+    private var rate: Thread? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
+        when {
+            intent?.action != ACTION_START -> stopSelf()
+            share == null -> begin(intent)
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun begin(intent: Intent) {
+        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        val data = intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+        val projection =
+            data?.let {
+                getSystemService(MediaProjectionManager::class.java).getMediaProjection(intent.getIntExtra(EXTRA_RESULT, 0), it)
+            }
+        if (projection == null) {
+            stopSelf()
+            return
+        }
+        val screen = ScreenShare(this, projection, manager, ::stopSelf)
+        share = screen
+        manager.captureStarted()
+        CameraController.keepScreenOn(true)
+        val doors = PhoneLinks(this, BuildConfig.SPIKE_TOKEN)
+        val control =
+            ControlServer(doors::wifiHost, ::batteryPercent, CommandLedger()) {
+                runBlocking { CameraController.pressShutter() }
+            }
+        doors.start(screen::serve, control::serve)
+        links = doors
+        rate =
+            thread(name = "foldcam-rate", isDaemon = true) {
+                try {
+                    while (true) {
+                        Thread.sleep(RATE_MS)
+                        manager.previewRate(screen.takeSentCount())
+                    }
+                } catch (_: InterruptedException) {
+                    // Sesi selesai.
+                }
+            }
+    }
+
+    private fun batteryPercent(): Int =
+        getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
+    override fun onDestroy() {
+        rate?.interrupt()
+        links?.close()
+        share?.close()
+        links = null
+        share = null
+        CameraController.keepScreenOn(false)
+        manager.captureStopped()
+        super.onDestroy()
+    }
+
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.session_channel), NotificationManager.IMPORTANCE_LOW),
+        )
+        val stop =
+            PendingIntent.getService(
+                this,
+                0,
+                Intent(this, SessionService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        return Notification
+            .Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentTitle(getString(R.string.session_sharing))
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.end_session), stop).build())
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL = "session"
+        private const val NOTIFICATION_ID = 1
+        private const val RATE_MS = 1_000L
+        private const val ACTION_START = "dev.foldcam.remote.session.START"
+        private const val ACTION_STOP = "dev.foldcam.remote.session.STOP"
+        private const val EXTRA_RESULT = "result"
+        private const val EXTRA_DATA = "data"
+
+        fun start(
+            context: Context,
+            resultCode: Int,
+            data: Intent,
+        ) {
+            context.startForegroundService(
+                Intent(context, SessionService::class.java)
+                    .setAction(ACTION_START)
+                    .putExtra(EXTRA_RESULT, resultCode)
+                    .putExtra(EXTRA_DATA, data),
+            )
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, SessionService::class.java))
+        }
+    }
+}
