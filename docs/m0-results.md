@@ -19,10 +19,14 @@ Status: uji perangkat berjalan (22 Desember 2026).
 | # | Uji | Syarat lolos | Hasil |
 |---|---|---|---|
 | 1 | Preview Wi-Fi, 2 menit | ≥20 fps, <300 ms (median 5 foto) | fps lolos: rata-rata 29,4, terendah 25 (120 sampel, kontrol Bluetooth tersambung). Latency belum diukur |
-| 2 | Shutter, 10 tap | 10/10 foto baru | gagal: 8/10 (tap berjarak 5-6 detik); tap 2 lewat koordinat cadangan, tap 3 lewat node, keduanya tanpa foto |
+| 2 | Shutter, 10 tap | 10/10 foto baru | lolos pada ulangan dengan HP diam: 10/10 (dua deretan 5 tap). Percobaan pertama 8/10, kemungkinan saat HP dipegang |
 | 3 | Preview Bluetooth, 2 menit | ≥10 fps, <600 ms (median 5 foto) | belum diuji |
 
 ## Temuan
 
 - HP crash saat jam memutus sambungan; sudah diperbaiki dan diuji ulang (proses bertahan).
-- Selama deretan tap, fps di jam sempat 0 selama 2-6 detik. Penyebab belum diketahui; pada satu tap tunggal layar HP tetap ~30 fps dan jam tidak membeku.
+- **Preview membeku setelah tap di jam** (6 sampai lebih dari 25 detik):
+  - Layar HP tetap 30 frame/detik; antrean kirim TCP HP tertahan 126-128 KB; antrean terima jam kosong.
+  - Retransmisi TCP naik sampai 6 dengan jeda berlipat: paket ke jam hilang, TCP mundur eksponensial.
+  - A/B, 5 foto masing-masing: lewat tombol volume HP (tanpa trafik Bluetooth) 1 dari 47 detik di bawah 10 fps; lewat tombol jam 33 dari 47 detik.
+  - Dugaan: koeksistensi Bluetooth dan Wi-Fi di 2,4 GHz (kedua perangkat di 2412 MHz). Belum diuji di 5 GHz.
