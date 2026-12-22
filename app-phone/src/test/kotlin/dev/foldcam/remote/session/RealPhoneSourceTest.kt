@@ -15,7 +15,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -36,14 +35,13 @@ private class MemoryWatchRegistry : WatchRegistry {
 @OptIn(ExperimentalCoroutinesApi::class)
 class RealPhoneSourceTest {
     private class Door(
-        val code: String,
         val events: PairingEvents,
     ) : PairingDoor {
-        var confirms = 0
+        val confirmed = mutableListOf<String>()
         var closed = false
 
-        override fun confirm() {
-            confirms++
+        override fun confirm(code: String) {
+            confirmed += code
         }
 
         override fun close() {
@@ -74,7 +72,6 @@ class RealPhoneSourceTest {
         }
     private val doors = mutableListOf<Door>()
     private var radio = true
-    private var codes = 0
     private val test = TestScope(UnconfinedTestDispatcher())
     private val source by lazy {
         RealPhoneSource(
@@ -82,8 +79,7 @@ class RealPhoneSourceTest {
             manager.state,
             foldable = false,
             registry = registry,
-            openDoor = { code, events -> if (radio) Door(code, events).also(doors::add) else null },
-            newCode = { "%06d".format(++codes) },
+            openDoor = { events -> if (radio) Door(events).also(doors::add) else null },
         ).also {
             it.effects = effects
             it.visible(true)
@@ -161,12 +157,13 @@ class RealPhoneSourceTest {
         assertEquals(0, doors.size)
 
         granted()
-        assertEquals(pairing.code, doors.single().code)
+        assertNull("belum ada jam yang meminta, jadi belum ada kode", pairing.code)
+        assertEquals(1, doors.size)
 
         source.visible(false)
         assertEquals(true, doors.single().closed)
         source.visible(true)
-        assertEquals(listOf(pairing.code, pairing.code), doors.map { it.code })
+        assertEquals(2, doors.size)
 
         seconds(121)
         assertEquals(0, pairing.secondsLeft)
@@ -175,26 +172,25 @@ class RealPhoneSourceTest {
     }
 
     @Test
-    fun searchAgainOpensADoorWithANewCode() {
+    fun searchAgainOpensAFreshDoor() {
         granted()
-        val first = pairing.code
+        doors.single().events.found("Jam", "111111")
 
         source.dispatch(PhoneAction.SearchAgain)
 
-        assertNotEquals(first, pairing.code)
-        assertEquals(true, doors.first().closed)
-        assertEquals(pairing.code, doors.last().code)
+        assertEquals(listOf(true, false), doors.map { it.closed })
+        assertEquals(PhoneScreen.Pairing(null, 120, null), screen)
     }
 
     @Test
     fun pairingStoresTheWatchAndOpensThePanel() {
         granted()
-        doors.single().events.found("Galaxy Watch7")
-        assertEquals("Galaxy Watch7", pairing.watchName)
+        doors.single().events.found("Galaxy Watch7", "111111")
+        assertEquals("111111" to "Galaxy Watch7", pairing.code to pairing.watchName)
 
         source.dispatch(PhoneAction.Pair)
         source.dispatch(PhoneAction.Pair)
-        assertEquals(1, doors.single().confirms)
+        assertEquals(listOf("111111"), doors.single().confirmed)
         assertNull("kunci disimpan sesudah jam setuju", registry.watch.value)
 
         doors.single().events.paired(watch)
@@ -207,7 +203,7 @@ class RealPhoneSourceTest {
     @Test
     fun aWatchThatLeavesPutsTheScreenBackToSearching() {
         granted()
-        doors.single().events.found("Jam")
+        doors.single().events.found("Jam", "111111")
         source.dispatch(PhoneAction.Pair)
 
         doors.single().events.lost()
@@ -218,7 +214,7 @@ class RealPhoneSourceTest {
     @Test
     fun leavingTheAppDropsTheWatchThatWasFound() {
         granted()
-        doors.single().events.found("Jam")
+        doors.single().events.found("Jam", "111111")
         source.dispatch(PhoneAction.Pair)
 
         source.visible(false)
@@ -231,21 +227,21 @@ class RealPhoneSourceTest {
         granted()
         source.dispatch(PhoneAction.SearchAgain)
 
-        doors.first().events.found("Jam lama")
+        doors.first().events.found("Jam lama", "111111")
 
         assertNull(pairing.watchName)
     }
 
     @Test
-    fun forgetWatchReturnsToPairingWithAFreshCode() {
+    fun forgetWatchReturnsToPairing() {
         registry.save(watch)
         granted()
 
         source.dispatch(PhoneAction.ForgetWatch)
 
         assertNull(registry.watch.value)
-        assertEquals(PhoneScreen.Pairing("%06d".format(codes), 120, null), screen)
-        assertEquals(pairing.code, doors.single().code)
+        assertEquals(PhoneScreen.Pairing(null, 120, null), screen)
+        assertEquals(1, doors.size)
     }
 
     @Test
@@ -258,6 +254,6 @@ class RealPhoneSourceTest {
 
         radio = true
         source.dispatch(PhoneAction.SearchAgain)
-        assertEquals(pairing.code, doors.single().code)
+        assertEquals(1, doors.size)
     }
 }

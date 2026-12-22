@@ -73,9 +73,7 @@ class PhoneViewModel : ViewModel() {
     ): PhoneSource =
         source ?: (
             phoneScenes(foldable)[scene]?.let { FakePhoneSource(viewModelScope, it) }
-                ?: RealPhoneSource(viewModelScope, sessions.state, foldable, watches, { code, events ->
-                    bluetoothPairing(app, code, events)
-                })
+                ?: RealPhoneSource(viewModelScope, sessions.state, foldable, watches, { events -> bluetoothPairing(app, events) })
         ).also { source = it }
 
     fun open(state: PhoneUiState) {

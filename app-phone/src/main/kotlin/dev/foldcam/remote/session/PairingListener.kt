@@ -27,7 +27,11 @@ fun pairingCode(): String = SecureRandom().nextInt(CODES).toString().padStart(CO
 
 /** Dipanggil dari thread sambungan. */
 interface PairingEvents {
-    fun found(watchName: String)
+    /** [code] milik permintaan ini saja. */
+    fun found(
+        watchName: String,
+        code: String,
+    )
 
     fun paired(watch: PairedWatch)
 
@@ -36,22 +40,26 @@ interface PairingEvents {
 
 /** Kanal pairing yang sedang terbuka. */
 interface PairingDoor : Closeable {
-    /** Pengguna menekan Pasangkan. */
-    fun confirm()
+    /** Pengguna menekan Pasangkan untuk permintaan yang menampilkan [code]. */
+    fun confirm(code: String)
 }
 
-/** Menerima permintaan pairing selama layar pairing tampil; permintaan terbaru menggantikan yang lama. */
+/**
+ * Menerima permintaan pairing selama layar pairing tampil; permintaan terbaru menggantikan yang lama.
+ * Tiap permintaan punya kode sendiri, jadi kode yang cocok di kedua layar menunjuk satu jam.
+ */
 class PairingListener(
     private val accept: () -> Connection,
     private val closeServer: () -> Unit,
-    private val code: String,
     private val phoneName: String,
     private val events: PairingEvents,
     private val newKey: () -> ByteArray = Auth::newKey,
+    private val newCode: () -> String = ::pairingCode,
 ) : PairingDoor {
     private class Request(
         val connection: Connection,
         val host: PairingHost,
+        val code: String,
     )
 
     private val lock = Any()
@@ -79,21 +87,23 @@ class PairingListener(
             open += connection
         }
         try {
+            val code = newCode()
             val host = PairingHost(connection, code, phoneName, newKey)
             val name = host.awaitRequest()
             synchronized(lock) {
                 if (closed) return
                 pending?.connection?.close()
-                pending = Request(connection, host)
+                pending = Request(connection, host, code)
+                // Di dalam kunci, supaya urutan kabar sama dengan urutan penggantian.
+                events.found(name, code)
             }
-            events.found(name)
         } catch (_: IOException) {
             connection.close()
         }
     }
 
-    override fun confirm() {
-        val request = synchronized(lock) { pending } ?: return
+    override fun confirm(code: String) {
+        val request = synchronized(lock) { pending?.takeIf { it.code == code } } ?: return
         thread(name = "foldcam-pairing-confirm", isDaemon = true) {
             val watch =
                 try {
@@ -104,7 +114,7 @@ class PairingListener(
                     return@thread
                 }
             synchronized(lock) {
-                pending = null
+                if (pending === request) pending = null
                 open -= request.connection
             }
             events.paired(watch)
@@ -129,7 +139,6 @@ class PairingListener(
 @SuppressLint("MissingPermission")
 fun bluetoothPairing(
     context: Context,
-    code: String,
     events: PairingEvents,
 ): PairingDoor? {
     val adapter = context.getSystemService(BluetoothManager::class.java).adapter
@@ -150,6 +159,6 @@ fun bluetoothPairing(
             val client = it.accept()
             Connection(client.inputStream, client.outputStream) { client.close() }
         }
-        PairingListener(accept, it::close, code, Build.MODEL, events).also(PairingListener::start)
+        PairingListener(accept, it::close, Build.MODEL, events).also(PairingListener::start)
     }
 }

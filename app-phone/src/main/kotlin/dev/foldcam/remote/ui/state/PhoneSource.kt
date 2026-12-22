@@ -49,9 +49,7 @@ class FakePhoneSource(
                 action == PhoneAction.StartSession -> PhoneAction.Connected
                 action == PhoneAction.Pair -> PhoneAction.PairedChanged(SAMPLE_WATCH)
                 screen is PhoneScreen.Pairing && screen.watchName == null && action != PhoneAction.Tick ->
-                    PhoneAction.WatchFound(
-                        SAMPLE_WATCH,
-                    )
+                    PhoneAction.WatchFound(SAMPLE_WATCH, SAMPLE_CODE)
                 else -> return
             }
         scope.launch {

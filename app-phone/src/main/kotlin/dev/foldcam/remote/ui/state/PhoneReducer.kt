@@ -37,7 +37,7 @@ private fun permissions(
     return when {
         missing != null -> PhoneScreen.Onboarding(missing, granted)
         state.screen !is PhoneScreen.Onboarding -> state.screen
-        state.pairedWatch == null -> PhoneScreen.Pairing(state.pairingCode, CODE_SECONDS, null)
+        state.pairedWatch == null -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
         else -> PhoneScreen.SessionPanel
     }
 }
@@ -52,7 +52,7 @@ private fun paired(
         when {
             screen is PhoneScreen.Onboarding -> screen
             name != null && screen is PhoneScreen.Pairing -> PhoneScreen.SessionPanel
-            name == null && screen !is PhoneScreen.Pairing -> PhoneScreen.Pairing(state.pairingCode, CODE_SECONDS, null)
+            name == null && screen !is PhoneScreen.Pairing -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
             else -> screen
         }
     return state.copy(screen = next, pairedWatch = name)
@@ -64,7 +64,7 @@ private fun byScreen(
 ): PhoneUiState =
     when (val screen = state.screen) {
         is PhoneScreen.Onboarding -> state.copy(screen = onboarding(screen, action))
-        is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, state.pairingCode, action))
+        is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, action))
         // Sesi berjalan terus apa pun layar yang sedang terbuka.
         PhoneScreen.SessionPanel -> panel(state.session(action), action)
         is PhoneScreen.Calibrate -> calibrate(state.session(action), screen, action)
@@ -101,7 +101,7 @@ private fun onboarding(
     if (action != PhoneAction.GrantStep) return screen
     val next = Step.entries.getOrNull(screen.step.ordinal + 1)
     return if (next == null) {
-        PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null)
+        PhoneScreen.Pairing(null, CODE_SECONDS, null)
     } else {
         PhoneScreen.Onboarding(next, screen.granted + screen.step)
     }
@@ -109,7 +109,6 @@ private fun onboarding(
 
 private fun pairing(
     screen: PhoneScreen.Pairing,
-    nextCode: String,
     action: PhoneAction,
 ): PhoneScreen =
     when (action) {
@@ -118,9 +117,9 @@ private fun pairing(
             screen.copy(secondsLeft = left, waiting = screen.waiting && left > 0)
         }
         is PhoneAction.WatchFound ->
-            if (screen.secondsLeft > 0) screen.copy(watchName = action.name, waiting = false) else screen
-        PhoneAction.WatchLost -> screen.copy(watchName = null, waiting = false)
-        PhoneAction.SearchAgain -> PhoneScreen.Pairing(nextCode, CODE_SECONDS, null)
+            if (screen.secondsLeft > 0) screen.copy(code = action.code, watchName = action.name, waiting = false) else screen
+        PhoneAction.WatchLost -> screen.copy(code = null, watchName = null, waiting = false)
+        PhoneAction.SearchAgain -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
         PhoneAction.Pair ->
             if (screen.secondsLeft > 0 && screen.watchName != null) screen.copy(waiting = true) else screen
         else -> screen

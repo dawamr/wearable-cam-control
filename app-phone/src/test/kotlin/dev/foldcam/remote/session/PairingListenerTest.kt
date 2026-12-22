@@ -6,6 +6,7 @@ import dev.foldcam.remote.transport.PairingClient
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -19,15 +20,19 @@ class PairingListenerTest {
     private val closed = pipedPair().second
     private val incoming = LinkedBlockingQueue<Connection>()
     private val events = LinkedBlockingQueue<Any>()
+    private var codes = 0
     private val listener =
         PairingListener(
             accept = { incoming.take().also { if (it === closed) throw IOException() } },
             closeServer = { incoming.put(closed) },
-            code = "123456",
+            newCode = { "%06d".format(++codes) },
             phoneName = "Meizu",
             events =
                 object : PairingEvents {
-                    override fun found(watchName: String) = events.put("found $watchName")
+                    override fun found(
+                        watchName: String,
+                        code: String,
+                    ) = events.put("found $watchName $code")
 
                     override fun paired(watch: PairedWatch) = events.put(watch)
 
@@ -44,15 +49,18 @@ class PairingListenerTest {
     private fun dial(name: String): PairingClient {
         val (watch, phone) = pipedPair()
         incoming.put(phone)
-        return PairingClient(watch, "w1", name).also { assertEquals("123456", it.request().code) }
+        return PairingClient(watch, "w1", name).also { shown = it.request().code }
     }
+
+    /** Kode yang diterima jam dari [dial] terakhir. */
+    private lateinit var shown: String
 
     @Test(timeout = 10_000)
     fun pairsOnlyAfterThePhoneUserAndTheWatchConfirm() {
         val client = dial("Galaxy Watch7")
-        assertEquals("found Galaxy Watch7", next())
+        assertEquals("found Galaxy Watch7 $shown", next())
 
-        listener.confirm()
+        listener.confirm(shown)
         assertNull("jam belum menekan Cocok", events.poll(200, TimeUnit.MILLISECONDS))
 
         assertArrayEquals(key, client.confirm())
@@ -68,7 +76,7 @@ class PairingListenerTest {
 
         watch.join(200)
         assertNull("HP belum menekan Pasangkan", stored)
-        listener.confirm()
+        listener.confirm(shown)
 
         watch.join(2_000)
         assertArrayEquals(key, stored)
@@ -80,7 +88,7 @@ class PairingListenerTest {
         next()
 
         client.close()
-        listener.confirm()
+        listener.confirm(shown)
 
         assertEquals("lost", next())
     }
@@ -88,15 +96,34 @@ class PairingListenerTest {
     @Test(timeout = 10_000)
     fun aNewRequestReplacesTheWaitingOne() {
         val old = dial("Lama")
-        assertEquals("found Lama", next())
+        assertEquals("found Lama $shown", next())
         val fresh = dial("Baru")
-        assertEquals("found Baru", next())
+        assertEquals("found Baru $shown", next())
 
         assertThrows(IOException::class.java) { old.confirm() }
-        listener.confirm()
+        listener.confirm(shown)
 
         assertArrayEquals(key, fresh.confirm())
         assertEquals("Baru", (next() as PairedWatch).name)
+    }
+
+    @Test(timeout = 10_000)
+    fun confirmingAReplacedCodePairsNobody() {
+        dial("Jam")
+        val seen = shown
+        next()
+        val other = dial("Lain")
+        next()
+        var stored: ByteArray? = null
+        val waiting = thread { stored = other.confirm() }
+
+        listener.confirm(seen)
+        waiting.join(200)
+        assertNull("pengguna menyetujui kode jam yang pertama", stored)
+
+        listener.confirm(shown)
+        waiting.join(2_000)
+        assertArrayEquals(key, stored)
     }
 
     @Test(timeout = 10_000)
@@ -108,6 +135,18 @@ class PairingListenerTest {
 
         assertThrows(IOException::class.java) { client.confirm() }
         assertNull(events.poll(200, TimeUnit.MILLISECONDS))
+    }
+
+    @Test(timeout = 10_000)
+    fun everyRequestGetsItsOwnCode() {
+        val codes =
+            List(2) {
+                val (watch, phone) = pipedPair()
+                incoming.put(phone)
+                PairingClient(watch, "w1", "Jam").request().code
+            }
+
+        assertNotEquals(codes[0], codes[1])
     }
 
     @Test

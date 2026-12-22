@@ -41,8 +41,7 @@ class RealPhoneSource(
     session: StateFlow<SessionState>,
     foldable: Boolean,
     private val registry: WatchRegistry,
-    private val openDoor: (code: String, events: PairingEvents) -> PairingDoor?,
-    private val newCode: () -> String = ::pairingCode,
+    private val openDoor: (events: PairingEvents) -> PairingDoor?,
 ) : PhoneSource {
     /** Activity yang sedang hidup; dikosongkan saat ia dihancurkan. */
     var effects: PhoneEffects? = null
@@ -62,8 +61,8 @@ class RealPhoneSource(
     private var visible = false
     private var door: PairingDoor? = null
 
-    /** Kode yang sudah dicoba dibuka, berhasil atau tidak, supaya tidak diminta berulang tiap detik. */
-    private var doorCode: String? = null
+    /** Penanda pembukaan yang berlaku, berhasil atau tidak, supaya tidak diminta berulang tiap detik. */
+    private var window: Any? = null
 
     init {
         scope.launch { session.collect { dispatch(PhoneAction.SessionChanged(it.toUi())) } }
@@ -95,10 +94,11 @@ class RealPhoneSource(
             PhoneAction.Pair -> {
                 val before = current.value
                 apply(action)
-                if (current.value != before) door?.confirm()
+                if (current.value != before) (before.screen as? PhoneScreen.Pairing)?.code?.let { door?.confirm(it) }
             }
             PhoneAction.SearchAgain -> {
-                doorCode = null
+                // Layar tanpa jam menutup kanal lama; apply membuka yang baru.
+                closeDoor()
                 apply(action)
             }
             is PhoneAction.PermissionsRead, is PhoneAction.SessionChanged, is PhoneAction.PairedChanged,
@@ -109,33 +109,42 @@ class RealPhoneSource(
     }
 
     private fun apply(action: PhoneAction) {
-        current.update { state ->
-            val keep = state.screen is PhoneScreen.Pairing && action != PhoneAction.SearchAgain
-            reduce(if (keep) state else state.copy(pairingCode = newCode()), action)
-        }
+        current.update { reduce(it, action) }
         syncDoor()
     }
 
     private fun syncDoor() {
         val screen = current.value.screen as? PhoneScreen.Pairing
-        val wanted = screen?.code?.takeIf { visible && screen.secondsLeft > 0 }
-        if (wanted == doorCode) return
+        val wanted = visible && screen != null && screen.secondsLeft > 0
+        if (wanted == (window != null)) return
+        if (!wanted) {
+            val closed = closeDoor()
+            // Permintaan yang tadi tampil ikut terputus bersama kanalnya.
+            if (closed && screen?.watchName != null) apply(PhoneAction.WatchLost)
+            return
+        }
+        val opening = Any()
+        window = opening
+        door = openDoor(events(opening))
+        if (door == null) effects?.startPairing()
+    }
+
+    /** True bila tadi ada kanal yang terbuka. */
+    private fun closeDoor(): Boolean {
         val closing = door
         closing?.close()
         door = null
-        doorCode = wanted
-        if (wanted != null) {
-            door = openDoor(wanted, events(wanted))
-            if (door == null) effects?.startPairing()
-        }
-        // Permintaan yang tadi tampil ikut terputus bersama kanalnya.
-        if (closing != null && screen?.watchName != null) apply(PhoneAction.WatchLost)
+        window = null
+        return closing != null
     }
 
     /** Kabar dari kanal yang sudah ditutup diabaikan, kecuali pasangan yang sudah jadi. */
-    private fun events(code: String) =
+    private fun events(mine: Any) =
         object : PairingEvents {
-            override fun found(watchName: String) = whileOpen { dispatch(PhoneAction.WatchFound(watchName)) }
+            override fun found(
+                watchName: String,
+                code: String,
+            ) = whileOpen { dispatch(PhoneAction.WatchFound(watchName, code)) }
 
             override fun lost() = whileOpen { dispatch(PhoneAction.WatchLost) }
 
@@ -145,7 +154,7 @@ class RealPhoneSource(
             }
 
             private fun whileOpen(block: () -> Unit) {
-                scope.launch { if (doorCode == code) block() }
+                scope.launch { if (window === mine) block() }
             }
         }
 }

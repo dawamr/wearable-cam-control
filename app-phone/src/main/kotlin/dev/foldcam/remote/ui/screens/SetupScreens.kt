@@ -24,6 +24,9 @@ private fun Step.texts(): Pair<Int, Int> =
         Step.BACKGROUND -> R.string.step_background to R.string.step_background_why
     }
 
+/** Tempat kode sebelum ada jam yang meminta. */
+private const val NO_CODE = "•••  •••"
+
 @Composable
 fun OnboardingScreen(
     screen: PhoneScreen.Onboarding,
@@ -70,13 +73,13 @@ fun PairingScreen(
         val expired = screen.secondsLeft == 0
         Note(stringResource(R.string.pairing_body))
         Text(
-            screen.code.chunked(screen.code.length / 2).joinToString("  "),
+            screen.code?.let { it.chunked(it.length / 2).joinToString("  ") } ?: NO_CODE,
             modifier = Modifier.fillMaxWidth(),
             fontSize = 48.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            color = if (expired) FoldColors.Muted else FoldColors.Text,
+            color = if (expired || screen.code == null) FoldColors.Muted else FoldColors.Text,
             maxLines = 1,
         )
         Note(

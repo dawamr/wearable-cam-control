@@ -21,7 +21,7 @@ class PhoneReducerTest {
         val second = onboarding().act(PhoneAction.GrantStep)
         assertEquals(PhoneScreen.Onboarding(Step.ACCESSIBILITY, setOf(Step.SCREEN_CAPTURE)), second.screen)
         val done = Step.entries.fold(onboarding()) { state, _ -> state.act(PhoneAction.GrantStep) }
-        assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null), done.screen)
+        assertEquals(PhoneScreen.Pairing(null, CODE_SECONDS, null), done.screen)
     }
 
     @Test
@@ -115,7 +115,7 @@ class PhoneReducerTest {
     @Test
     fun unpairedPhoneShowsPairingAfterPermissions() {
         val unpaired = onboarding().act(PhoneAction.PermissionsRead(allSteps))
-        assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null), unpaired.screen)
+        assertEquals(PhoneScreen.Pairing(null, CODE_SECONDS, null), unpaired.screen)
 
         val paired = onboarding().act(PhoneAction.PairedChanged("Watch"), PhoneAction.PermissionsRead(allSteps))
         assertEquals(PhoneScreen.SessionPanel, paired.screen)
@@ -127,7 +127,7 @@ class PhoneReducerTest {
         val forgotten = paired.act(PhoneAction.ForgetWatch)
 
         assertNull(forgotten.pairedWatch)
-        assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null), forgotten.screen)
+        assertEquals(PhoneScreen.Pairing(null, CODE_SECONDS, null), forgotten.screen)
     }
 
     @Test
@@ -140,11 +140,11 @@ class PhoneReducerTest {
 
     @Test
     fun pairWaitsForTheWatchAndResetsWhenItLeaves() {
-        val found = PhoneUiState(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, null), true)
-        val waiting = found.act(PhoneAction.WatchFound("Watch"), PhoneAction.Pair)
+        val searching = PhoneUiState(PhoneScreen.Pairing(null, CODE_SECONDS, null), true)
+        val waiting = searching.act(PhoneAction.WatchFound("Watch", SAMPLE_CODE), PhoneAction.Pair)
         assertEquals(PhoneScreen.Pairing(SAMPLE_CODE, CODE_SECONDS, "Watch", waiting = true), waiting.screen)
 
-        assertEquals(found.screen, waiting.act(PhoneAction.WatchLost).screen)
+        assertEquals(searching.screen, waiting.act(PhoneAction.WatchLost).screen)
         assertEquals(PhoneScreen.SessionPanel, waiting.act(PhoneAction.PairedChanged("Watch")).screen)
     }
 }
