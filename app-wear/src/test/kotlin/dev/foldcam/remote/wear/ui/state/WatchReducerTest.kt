@@ -44,7 +44,7 @@ class WatchReducerTest {
     fun countdownEndsInOnePhoto() {
         val state = ready().act(WatchAction.CycleTimer, WatchAction.Shutter, WatchAction.Tick, WatchAction.Tick, WatchAction.Tick)
         assertNull(state.view.countdown)
-        assertEquals(ShotFeedback.Taken, state.view.shot)
+        assertEquals(ShotFeedback.Pending(1), state.view.shot)
     }
 
     @Test
@@ -80,7 +80,7 @@ class WatchReducerTest {
         val lost = ready().act(WatchAction.CycleTimer, WatchAction.Shutter, WatchAction.LinkLost)
         val last = (lost as WatchUiState.Disconnected).last
         assertNull(last.countdown)
-        val back = lost.act(WatchAction.Reconnect, WatchAction.Connected)
+        val back = lost.act(WatchAction.Reconnect, WatchAction.Connected())
         assertNull(back.view.shot)
         assertEquals(TimerSetting.S3, back.view.timer)
 
@@ -92,6 +92,45 @@ class WatchReducerTest {
     fun captureActionsAreIgnoredWhenDisconnected() {
         val lost = ready().act(WatchAction.LinkLost)
         assertEquals(lost, lost.act(WatchAction.Shutter, WatchAction.Tick, WatchAction.CycleTimer, WatchAction.NextMode))
+    }
+
+    @Test
+    fun shutterIsIgnoredWhileAShotIsPending() {
+        val twice = ready().act(WatchAction.Shutter, WatchAction.Shutter)
+        assertEquals(ShotFeedback.Pending(1), twice.view.shot)
+        assertEquals(twice, twice.act(WatchAction.ClearShot))
+    }
+
+    @Test
+    fun eachPhotoHasItsOwnResult() {
+        val first = ready().act(WatchAction.Shutter, WatchAction.ShotResult(1, null))
+        assertEquals(ShotFeedback.Taken(1), first.view.shot)
+        val second = first.act(WatchAction.Shutter)
+        assertEquals(ShotFeedback.Pending(2), second.view.shot)
+        assertEquals(second, second.act(WatchAction.ShotResult(1, null)))
+        val failed = second.act(WatchAction.ShotResult(2, FailReason.NO_REPLY))
+        assertEquals(ShotFeedback.Failed(2, FailReason.NO_REPLY), failed.view.shot)
+    }
+
+    @Test
+    fun aFailedConnectionDoesNotSpinForever() {
+        val failed = ready().act(WatchAction.LinkLost, WatchAction.Reconnect, WatchAction.LinkLost)
+        assertEquals(LinkProblem.CONNECT_FAILED, (failed as WatchUiState.Disconnected).problem)
+        val fresh: WatchUiState = WatchUiState.Connecting(TransportKind.WIFI)
+        assertEquals(WatchUiState.Unpaired, fresh.act(WatchAction.LinkLost))
+    }
+
+    @Test
+    fun unpairedWatchCanBeOfferedACode() {
+        val unpaired: WatchUiState = WatchUiState.Unpaired
+        assertEquals(WatchUiState.Pairing("111222"), unpaired.act(WatchAction.PairingOffered("111222")))
+    }
+
+    @Test
+    fun reconnectingTakesTheStateReportedByThePhone() {
+        val stillFilming = view.copy(mode = CaptureMode.VIDEO, recordingSeconds = 9)
+        val back = ready().act(WatchAction.LinkLost, WatchAction.Reconnect, WatchAction.Connected(stillFilming))
+        assertEquals(9, back.view.recordingSeconds)
     }
 
     @Test

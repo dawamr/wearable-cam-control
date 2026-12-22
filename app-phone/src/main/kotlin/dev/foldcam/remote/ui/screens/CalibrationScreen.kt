@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -39,6 +41,7 @@ import dev.foldcam.remote.ui.state.Posture
 import java.util.Locale
 
 private const val CAMERA_RATIO = 0.6f
+private const val CANVAS_HEIGHT = 0.6f
 private val markerSize = 48.dp
 
 @Composable
@@ -88,8 +91,11 @@ private fun CameraCanvas(
     markers: List<Marker>,
     act: (PhoneAction) -> Unit,
 ) {
+    // Di layar dalam yang hampir persegi, lebar penuh membuat kanvas lebih tinggi dari layar.
+    val maxWidth = (LocalConfiguration.current.screenHeightDp * CANVAS_HEIGHT * CAMERA_RATIO).dp
     BoxWithConstraints(
         Modifier
+            .widthIn(max = maxWidth)
             .fillMaxWidth()
             .aspectRatio(CAMERA_RATIO)
             .clip(RoundedCornerShape(FoldDimens.Corner))

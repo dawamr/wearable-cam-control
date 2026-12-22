@@ -15,15 +15,15 @@ fun reduce(
                 WatchAction.CancelPairing -> WatchUiState.Unpaired
                 else -> state
             }
-        is WatchUiState.Connecting ->
-            if (action == WatchAction.Connected) WatchUiState.Ready(state.resume ?: defaultViewfinder) else state
+        is WatchUiState.Connecting -> connecting(state, action)
         is WatchUiState.Disconnected ->
             when (action) {
                 WatchAction.Reconnect -> WatchUiState.Connecting(state.last.transport, state.last)
-                WatchAction.Connected -> WatchUiState.Ready(state.last)
+                is WatchAction.Connected -> WatchUiState.Ready(action.view ?: state.last)
                 else -> state
             }
-        WatchUiState.Unpaired -> state
+        WatchUiState.Unpaired ->
+            if (action is WatchAction.PairingOffered) WatchUiState.Pairing(action.code) else state
     }
 
 val defaultViewfinder =
@@ -37,6 +37,17 @@ val defaultViewfinder =
         lenses = listOf("0.6×", "1×", "3×"),
     )
 
+private fun connecting(
+    state: WatchUiState.Connecting,
+    action: WatchAction,
+): WatchUiState =
+    when (action) {
+        is WatchAction.Connected -> WatchUiState.Ready(action.view ?: state.resume ?: defaultViewfinder)
+        WatchAction.LinkLost ->
+            state.resume?.let { WatchUiState.Disconnected(it, LinkProblem.CONNECT_FAILED) } ?: WatchUiState.Unpaired
+        else -> state
+    }
+
 private fun reduceReady(
     state: WatchUiState.Ready,
     action: WatchAction,
@@ -48,7 +59,8 @@ private fun reduceReady(
         WatchAction.Shutter -> WatchUiState.Ready(view.shutter())
         WatchAction.CancelCountdown -> WatchUiState.Ready(view.copy(countdown = null))
         WatchAction.Tick -> WatchUiState.Ready(view.tick())
-        WatchAction.ClearShot -> WatchUiState.Ready(view.copy(shot = null))
+        WatchAction.ClearShot -> WatchUiState.Ready(if (view.shot is ShotFeedback.Pending) view else view.copy(shot = null))
+        is WatchAction.ShotResult -> WatchUiState.Ready(view.result(action))
         else -> WatchUiState.Ready(view.setting(action))
     }
 }
@@ -70,7 +82,7 @@ private fun <T> List<T>.after(item: T): T = this[(indexOf(item) + 1) % size]
 private fun Viewfinder.shutter(): Viewfinder =
     when {
         recordingSeconds != null -> copy(recordingSeconds = null)
-        countdown != null -> this
+        countdown != null || shot is ShotFeedback.Pending -> this
         timer != TimerSetting.OFF -> copy(countdown = timer.seconds, shot = null)
         else -> capture()
     }
@@ -79,8 +91,14 @@ private fun Viewfinder.capture(): Viewfinder =
     if (mode == CaptureMode.VIDEO) {
         copy(countdown = null, recordingSeconds = 0)
     } else {
-        copy(countdown = null, shot = ShotFeedback.Taken)
+        copy(countdown = null, shot = ShotFeedback.Pending(shotCount + 1), shotCount = shotCount + 1)
     }
+
+private fun Viewfinder.result(action: WatchAction.ShotResult): Viewfinder {
+    if (shot != ShotFeedback.Pending(action.id)) return this
+    val done = action.failure?.let { ShotFeedback.Failed(action.id, it) } ?: ShotFeedback.Taken(action.id)
+    return copy(shot = done)
+}
 
 private fun Viewfinder.tick(): Viewfinder =
     when {

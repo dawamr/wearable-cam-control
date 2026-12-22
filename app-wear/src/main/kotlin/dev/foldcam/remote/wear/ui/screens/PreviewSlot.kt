@@ -42,6 +42,15 @@ fun PreviewSlot(modifier: Modifier = Modifier) {
             drawCircle(figure, w * 0.032f, Offset(w * x, h * 0.72f))
             drawLine(figure, Offset(w * x, h * 0.77f), Offset(w * x, h * 0.9f), strokeWidth = w * 0.07f)
         }
+    }
+}
+
+/** Grid sepertiga; hanya untuk viewfinder, bukan bagian dari gambar. */
+@Composable
+fun GridOverlay(modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
         val grid = Color.White.copy(alpha = 0.3f)
         for (third in 1..2) {
             drawLine(grid, Offset(w * third / 3, 0f), Offset(w * third / 3, h), 1.dp.toPx())

@@ -25,5 +25,6 @@
     <string name="connecting">Menghubungkan lewat %1$s…</string>
     <string name="disconnected_title">Terputus</string>
     <string name="disconnected_body">Sambungan ke HP hilang</string>
+    <string name="disconnected_failed">Tidak bisa menghubungi HP</string>
     <string name="reconnect">Hubungkan lagi</string>
 </resources>

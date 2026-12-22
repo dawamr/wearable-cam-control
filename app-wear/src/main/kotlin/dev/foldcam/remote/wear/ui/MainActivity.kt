@@ -32,6 +32,7 @@ import dev.foldcam.remote.wear.BuildConfig
 import dev.foldcam.remote.wear.ui.screens.ConnectingScreen
 import dev.foldcam.remote.wear.ui.screens.DisconnectedScreen
 import dev.foldcam.remote.wear.ui.screens.PairingScreen
+import dev.foldcam.remote.wear.ui.screens.PreviewSlot
 import dev.foldcam.remote.wear.ui.screens.UnpairedScreen
 import dev.foldcam.remote.wear.ui.screens.ViewfinderScreen
 import dev.foldcam.remote.wear.ui.state.FakeWatchSource
@@ -87,11 +88,19 @@ private fun WatchScreen(
     onExit: () -> Unit,
     onOpenScenes: () -> Unit,
 ) {
-    // Di viewfinder geser berarti ganti mode, jadi swipe-to-dismiss hanya ada di layar lain.
-    if (state is WatchUiState.Ready) {
-        ViewfinderScreen(state.view, act, onOpenScenes)
+    // Satu slot preview untuk kedua layar, supaya frame terakhir tetap ada saat sambungan putus.
+    if (state is WatchUiState.Ready || state is WatchUiState.Disconnected) {
+        Box(Modifier.fillMaxSize()) {
+            if ((state as? WatchUiState.Ready)?.view?.ambient != true) PreviewSlot()
+            when (state) {
+                is WatchUiState.Ready -> ViewfinderScreen(state.view, act, onOpenScenes)
+                is WatchUiState.Disconnected -> DisconnectedScreen(state.problem) { act(WatchAction.Reconnect) }
+                else -> Unit
+            }
+        }
         return
     }
+    // Di viewfinder geser berarti ganti mode, jadi swipe-to-dismiss hanya ada di layar lain.
     BasicSwipeToDismissBox(onDismissed = onExit) { isBackground ->
         if (isBackground) return@BasicSwipeToDismissBox
         when (state) {
@@ -99,8 +108,7 @@ private fun WatchScreen(
             is WatchUiState.Pairing ->
                 PairingScreen(state.code, { act(WatchAction.ConfirmPairing) }, { act(WatchAction.CancelPairing) })
             is WatchUiState.Connecting -> ConnectingScreen(state.transport)
-            is WatchUiState.Disconnected -> DisconnectedScreen { act(WatchAction.Reconnect) }
-            is WatchUiState.Ready -> Unit
+            is WatchUiState.Disconnected, is WatchUiState.Ready -> Unit
         }
     }
 }

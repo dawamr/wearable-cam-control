@@ -40,19 +40,18 @@ sealed interface PhoneScreen {
         val watchName: String?,
     ) : PhoneScreen
 
-    data class SessionPanel(
-        val session: Session,
-    ) : PhoneScreen
+    data object SessionPanel : PhoneScreen
 
     data class Calibrate(
         val calibration: Calibration,
-        val session: Session,
     ) : PhoneScreen
 }
 
 data class PhoneUiState(
     val screen: PhoneScreen,
     val foldable: Boolean,
+    val session: Session = demoSession(SessionPhase.IDLE, foldable),
+    val savedMarkers: Map<Posture?, List<Marker>> = emptyMap(),
 )
 
 sealed interface PhoneAction {

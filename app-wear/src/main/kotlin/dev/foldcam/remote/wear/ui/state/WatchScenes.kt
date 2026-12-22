@@ -9,8 +9,8 @@ val watchScenes: Map<String, WatchUiState> =
     linkedMapOf(
         "ready" to WatchUiState.Ready(defaultViewfinder),
         "countdown" to WatchUiState.Ready(defaultViewfinder.copy(timer = TimerSetting.S3, countdown = 3)),
-        "taken" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Taken)),
-        "failed" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Failed(FailReason.CAMERA_NOT_FOREGROUND))),
+        "taken" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Taken(1))),
+        "failed" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Failed(1, FailReason.CAMERA_NOT_FOREGROUND))),
         "recording" to WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42)),
         "ambient" to WatchUiState.Ready(defaultViewfinder.copy(ambient = true)),
         "unpaired" to WatchUiState.Unpaired,

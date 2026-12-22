@@ -32,6 +32,7 @@ import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.design.FoldDimens
 import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.wear.R
+import dev.foldcam.remote.wear.ui.state.LinkProblem
 import kotlinx.coroutines.delay
 
 private const val DIM = 0.55f
@@ -123,7 +124,10 @@ fun ConnectingScreen(transport: TransportKind) {
 }
 
 @Composable
-fun DisconnectedScreen(onReconnect: () -> Unit) {
+fun DisconnectedScreen(
+    problem: LinkProblem,
+    onReconnect: () -> Unit,
+) {
     val host = LocalView.current
     LaunchedEffect(Unit) {
         repeat(2) {
@@ -131,11 +135,14 @@ fun DisconnectedScreen(onReconnect: () -> Unit) {
             delay(DOUBLE_BUZZ_GAP_MS)
         }
     }
-    PreviewSlot()
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = DIM)))
     Centered {
         Title(stringResource(R.string.disconnected_title))
-        Body(stringResource(R.string.disconnected_body))
+        Body(
+            stringResource(
+                if (problem == LinkProblem.LINK_LOST) R.string.disconnected_body else R.string.disconnected_failed,
+            ),
+        )
         ActionButton(stringResource(R.string.reconnect), true, onReconnect)
     }
 }

@@ -99,9 +99,9 @@ private fun PhoneContent(
     when (val screen = state.screen) {
         is PhoneScreen.Onboarding -> OnboardingScreen(screen) { act(PhoneAction.GrantStep) }
         is PhoneScreen.Pairing -> PairingScreen(screen, { act(PhoneAction.Pair) }, { act(PhoneAction.SearchAgain) })
-        is PhoneScreen.SessionPanel ->
+        PhoneScreen.SessionPanel ->
             SessionScreen(
-                screen.session,
+                state.session,
                 { act(PhoneAction.StartSession) },
                 { act(PhoneAction.EndSession) },
                 { act(PhoneAction.OpenCalibration) },

@@ -16,9 +16,16 @@ enum class TimerSetting(
 enum class FailReason { CAMERA_NOT_FOREGROUND, NO_REPLY }
 
 sealed interface ShotFeedback {
-    data object Taken : ShotFeedback
+    data class Pending(
+        val id: Int,
+    ) : ShotFeedback
+
+    data class Taken(
+        val id: Int,
+    ) : ShotFeedback
 
     data class Failed(
+        val id: Int,
         val reason: FailReason,
     ) : ShotFeedback
 }
@@ -36,7 +43,10 @@ data class Viewfinder(
     val recordingSeconds: Int? = null,
     val shot: ShotFeedback? = null,
     val ambient: Boolean = false,
+    val shotCount: Int = 0,
 )
+
+enum class LinkProblem { LINK_LOST, CONNECT_FAILED }
 
 sealed interface WatchUiState {
     data object Unpaired : WatchUiState
@@ -56,6 +66,7 @@ sealed interface WatchUiState {
 
     data class Disconnected(
         val last: Viewfinder,
+        val problem: LinkProblem = LinkProblem.LINK_LOST,
     ) : WatchUiState
 }
 
@@ -84,5 +95,17 @@ sealed interface WatchAction {
 
     data object Reconnect : WatchAction
 
-    data object Connected : WatchAction
+    /** [view] adalah keadaan yang dilaporkan HP; null berarti pakai yang terakhir. */
+    data class Connected(
+        val view: Viewfinder? = null,
+    ) : WatchAction
+
+    data class ShotResult(
+        val id: Int,
+        val failure: FailReason?,
+    ) : WatchAction
+
+    data class PairingOffered(
+        val code: String,
+    ) : WatchAction
 }

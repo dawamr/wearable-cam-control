@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Text
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.design.FoldDimens
+import dev.foldcam.remote.design.rememberTapGuard
 import dev.foldcam.remote.wear.R
 import dev.foldcam.remote.wear.ui.state.CaptureMode
 import dev.foldcam.remote.wear.ui.state.FailReason
@@ -78,12 +79,13 @@ fun ViewfinderScreen(
         }
     }
     Box(Modifier.fillMaxSize().then(viewfinderInput(act) { focusAt = it })) {
-        PreviewSlot()
+        GridOverlay()
         focusAt?.let { FocusBracket(it, Modifier.fillMaxSize()) }
         TopStatus(view, onOpenScenes, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         val countdown = view.countdown
         if (countdown != null) {
-            Countdown(countdown) { act(WatchAction.CancelCountdown) }
+            val guard = rememberTapGuard(true)
+            Countdown(countdown) { guard { act(WatchAction.CancelCountdown) } }
         } else {
             BottomControls(view, act)
         }
@@ -167,6 +169,7 @@ private fun BottomControls(
                 CaptureMode.PORTRAIT -> R.string.mode_portrait
             },
         )
+    val guard = rememberTapGuard(recording)
     Box(Modifier.fillMaxSize()) {
         LensChip(
             view.lens,
@@ -183,7 +186,7 @@ private fun BottomControls(
         ShutterButton(
             recording,
             view.mode == CaptureMode.VIDEO,
-            { act(WatchAction.Shutter) },
+            { guard { act(WatchAction.Shutter) } },
             Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
         )
         SideButton(
@@ -213,7 +216,7 @@ private fun Countdown(
 private fun ShotOverlay(shot: ShotFeedback?) {
     val flash = remember { Animatable(0f) }
     LaunchedEffect(shot) {
-        if (shot == ShotFeedback.Taken) {
+        if (shot is ShotFeedback.Taken) {
             flash.snapTo(1f)
             flash.animateTo(0f, tween(FLASH_MS))
         }
@@ -221,15 +224,15 @@ private fun ShotOverlay(shot: ShotFeedback?) {
     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
     val message =
         when (shot) {
-            ShotFeedback.Taken -> stringResource(R.string.shot_taken)
+            is ShotFeedback.Taken -> stringResource(R.string.shot_taken)
             is ShotFeedback.Failed ->
                 stringResource(
                     if (shot.reason == FailReason.NO_REPLY) R.string.fail_no_reply else R.string.fail_camera,
                 )
-            null -> return
+            is ShotFeedback.Pending, null -> return
         }
     Box(Modifier.fillMaxSize().padding(top = 62.dp), contentAlignment = Alignment.TopCenter) {
-        Pill(message, if (shot == ShotFeedback.Taken) null else FoldColors.Amber)
+        Pill(message, if (shot is ShotFeedback.Taken) null else FoldColors.Amber)
     }
 }
 
@@ -243,9 +246,9 @@ private fun Haptics(view: Viewfinder) {
     }
     LaunchedEffect(view.shot) {
         when (view.shot) {
-            ShotFeedback.Taken -> host.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            is ShotFeedback.Taken -> host.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             is ShotFeedback.Failed -> host.performHapticFeedback(HapticFeedbackConstants.REJECT)
-            null -> Unit
+            is ShotFeedback.Pending, null -> Unit
         }
     }
     LaunchedEffect(view.mode, view.lens) { host.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }

@@ -21,7 +21,8 @@ class FakeWatchSourceTest {
             advanceTimeBy(1_001)
             assertEquals(2, source.view().countdown)
             advanceTimeBy(2_000)
-            assertEquals(ShotFeedback.Taken, source.view().shot)
+            advanceTimeBy(200)
+            assertEquals(ShotFeedback.Taken(1), source.view().shot)
         }
 
     @Test
@@ -30,7 +31,7 @@ class FakeWatchSourceTest {
             val source = FakeWatchSource(backgroundScope, WatchUiState.Ready(defaultViewfinder))
             source.dispatch(WatchAction.Shutter)
             runCurrent()
-            advanceTimeBy(1_501)
+            advanceTimeBy(1_800)
             assertNull(source.view().shot)
         }
 

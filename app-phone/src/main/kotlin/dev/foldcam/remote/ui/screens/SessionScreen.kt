@@ -21,6 +21,7 @@ import dev.foldcam.remote.R
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.design.FoldDimens
 import dev.foldcam.remote.design.TransportKind
+import dev.foldcam.remote.design.rememberTapGuard
 import dev.foldcam.remote.ui.state.Posture
 import dev.foldcam.remote.ui.state.Session
 import dev.foldcam.remote.ui.state.SessionPhase
@@ -76,10 +77,12 @@ fun SessionScreen(
             Text("✓ " + stringResource(R.string.camera_row), color = FoldColors.Text, fontWeight = FontWeight.Bold)
             Note(stringResource(R.string.camera_row_why))
         }
-        if (session.phase == SessionPhase.IDLE) {
-            PrimaryButton(stringResource(R.string.start_session), onStart)
+        val idle = session.phase == SessionPhase.IDLE
+        val guard = rememberTapGuard(idle)
+        if (idle) {
+            PrimaryButton(stringResource(R.string.start_session), { guard(onStart) })
         } else {
-            PrimaryButton(stringResource(R.string.end_session), onEnd)
+            PrimaryButton(stringResource(R.string.end_session), { guard(onEnd) })
         }
         SecondaryButton(stringResource(R.string.calibration), onCalibrate)
     }

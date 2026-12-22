@@ -37,15 +37,37 @@ fun demoSession(
 fun reduce(
     state: PhoneUiState,
     action: PhoneAction,
-): PhoneUiState {
-    val screen =
-        when (val screen = state.screen) {
-            is PhoneScreen.Onboarding -> onboarding(screen, action)
-            is PhoneScreen.Pairing -> pairing(screen, action, state.foldable)
-            is PhoneScreen.SessionPanel -> panel(screen, action, state.foldable)
-            is PhoneScreen.Calibrate -> calibrate(screen, action, state.foldable)
+): PhoneUiState =
+    when (val screen = state.screen) {
+        is PhoneScreen.Onboarding -> state.copy(screen = onboarding(screen, action))
+        is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, action))
+        // Sesi berjalan terus apa pun layar yang sedang terbuka.
+        PhoneScreen.SessionPanel -> panel(state.session(action), action)
+        is PhoneScreen.Calibrate -> calibrate(state.session(action), screen, action)
+    }
+
+private fun PhoneUiState.session(action: PhoneAction): PhoneUiState {
+    val phase = session.phase
+    val next =
+        when {
+            action == PhoneAction.StartSession && phase == SessionPhase.IDLE -> SessionPhase.CONNECTING
+            action == PhoneAction.Connected && (phase == SessionPhase.CONNECTING || phase == SessionPhase.RECONNECTING) ->
+                SessionPhase.STREAMING
+            action == PhoneAction.EndSession && phase != SessionPhase.IDLE -> SessionPhase.IDLE
+            else -> return this
         }
-    return state.copy(screen = screen)
+    return copy(session = demoSession(next, foldable))
+}
+
+private fun PhoneUiState.markersFor(posture: Posture?) = savedMarkers[posture] ?: defaultMarkers
+
+private fun panel(
+    state: PhoneUiState,
+    action: PhoneAction,
+): PhoneUiState {
+    if (action != PhoneAction.OpenCalibration) return state
+    val posture = state.session.posture
+    return state.copy(screen = PhoneScreen.Calibrate(Calibration(state.markersFor(posture), posture)))
 }
 
 private fun onboarding(
@@ -64,57 +86,40 @@ private fun onboarding(
 private fun pairing(
     screen: PhoneScreen.Pairing,
     action: PhoneAction,
-    foldable: Boolean,
 ): PhoneScreen =
     when (action) {
         PhoneAction.Tick -> screen.copy(secondsLeft = (screen.secondsLeft - 1).coerceAtLeast(0))
         PhoneAction.WatchFound -> screen.copy(watchName = SAMPLE_WATCH)
         PhoneAction.SearchAgain -> PhoneScreen.Pairing(screen.code, CODE_SECONDS, null)
         PhoneAction.Pair ->
-            if (screen.secondsLeft > 0 && screen.watchName != null) {
-                PhoneScreen.SessionPanel(demoSession(SessionPhase.IDLE, foldable))
-            } else {
-                screen
-            }
+            if (screen.secondsLeft > 0 && screen.watchName != null) PhoneScreen.SessionPanel else screen
         else -> screen
     }
-
-private fun panel(
-    screen: PhoneScreen.SessionPanel,
-    action: PhoneAction,
-    foldable: Boolean,
-): PhoneScreen {
-    val phase = screen.session.phase
-    return when {
-        action == PhoneAction.StartSession && phase == SessionPhase.IDLE ->
-            PhoneScreen.SessionPanel(demoSession(SessionPhase.CONNECTING, foldable))
-        action == PhoneAction.Connected && (phase == SessionPhase.CONNECTING || phase == SessionPhase.RECONNECTING) ->
-            PhoneScreen.SessionPanel(demoSession(SessionPhase.STREAMING, foldable))
-        action == PhoneAction.EndSession && phase != SessionPhase.IDLE ->
-            PhoneScreen.SessionPanel(demoSession(SessionPhase.IDLE, foldable))
-        action == PhoneAction.OpenCalibration ->
-            PhoneScreen.Calibrate(Calibration(defaultMarkers, screen.session.posture), screen.session)
-        else -> screen
-    }
-}
 
 private fun calibrate(
+    state: PhoneUiState,
     screen: PhoneScreen.Calibrate,
     action: PhoneAction,
-    foldable: Boolean,
-): PhoneScreen {
+): PhoneUiState {
     val calibration = screen.calibration
+
+    fun draft(next: Calibration) = state.copy(screen = PhoneScreen.Calibrate(next))
     return when (action) {
         is PhoneAction.MoveMarker -> {
             val markers =
                 calibration.markers.map {
                     if (it.id == action.id) it.copy(x = action.x.coerceIn(0f, 1f), y = action.y.coerceIn(0f, 1f)) else it
                 }
-            screen.copy(calibration = calibration.copy(markers = markers))
+            draft(calibration.copy(markers = markers))
         }
         is PhoneAction.SelectPosture ->
-            if (foldable) screen.copy(calibration = calibration.copy(posture = action.posture)) else screen
-        PhoneAction.SaveCalibration, PhoneAction.Back -> PhoneScreen.SessionPanel(screen.session)
-        else -> screen
+            if (state.foldable) draft(Calibration(state.markersFor(action.posture), action.posture)) else state
+        PhoneAction.SaveCalibration ->
+            state.copy(
+                screen = PhoneScreen.SessionPanel,
+                savedMarkers = state.savedMarkers + (calibration.posture to calibration.markers),
+            )
+        PhoneAction.Back -> state.copy(screen = PhoneScreen.SessionPanel)
+        else -> state
     }
 }

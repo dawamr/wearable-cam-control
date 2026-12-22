@@ -25,5 +25,6 @@
     <string name="connecting">Connecting over %1$s…</string>
     <string name="disconnected_title">Disconnected</string>
     <string name="disconnected_body">Lost the link to the phone</string>
+    <string name="disconnected_failed">Could not reach the phone</string>
     <string name="reconnect">Reconnect</string>
 </resources>
