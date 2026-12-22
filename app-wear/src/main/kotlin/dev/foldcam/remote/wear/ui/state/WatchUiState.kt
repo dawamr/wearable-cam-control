@@ -35,6 +35,7 @@ data class Viewfinder(
     val countdown: Int? = null,
     val recordingSeconds: Int? = null,
     val shot: ShotFeedback? = null,
+    val ambient: Boolean = false,
 )
 
 sealed interface WatchUiState {

@@ -1,4 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FoldCam</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="status_pill">%1$s · %2$d fps · %3$d%%</string>
+    <string name="recording_pill">REC %1$s</string>
+    <string name="shutter">Take photo</string>
+    <string name="start_recording">Start recording</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_seconds">%1$ds</string>
+    <string name="mode_photo">Photo</string>
+    <string name="mode_video">Video</string>
+    <string name="mode_portrait">Portrait</string>
+    <string name="shot_taken">Captured</string>
+    <string name="fail_camera">Open the camera on the phone</string>
+    <string name="fail_no_reply">Phone did not reply</string>
+    <string name="tap_to_cancel">Tap to cancel</string>
+    <string name="unpaired_title">Not paired</string>
+    <string name="unpaired_body">Open FoldCam on your phone</string>
+    <string name="pairing_title">Code matches?</string>
+    <string name="pairing_confirm">Match</string>
+    <string name="cancel">Cancel</string>
+    <string name="connecting">Connecting over %1$s…</string>
+    <string name="disconnected_title">Disconnected</string>
+    <string name="disconnected_body">Lost the link to the phone</string>
+    <string name="reconnect">Reconnect</string>
 </resources>

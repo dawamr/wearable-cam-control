@@ -1,0 +1,262 @@
+package dev.foldcam.remote.wear.ui.screens
+
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.Text
+import dev.foldcam.remote.design.FoldColors
+import dev.foldcam.remote.design.FoldDimens
+import dev.foldcam.remote.wear.R
+import dev.foldcam.remote.wear.ui.state.CaptureMode
+import dev.foldcam.remote.wear.ui.state.FailReason
+import dev.foldcam.remote.wear.ui.state.ShotFeedback
+import dev.foldcam.remote.wear.ui.state.TimerSetting
+import dev.foldcam.remote.wear.ui.state.Viewfinder
+import dev.foldcam.remote.wear.ui.state.WatchAction
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+private const val SWIPE_DP = 40
+private const val ROTARY_STEP = 48f
+private const val FOCUS_MS = 1_200L
+private const val FLASH_MS = 380
+private const val SECONDS_PER_MINUTE = 60
+
+@Composable
+fun ViewfinderScreen(
+    view: Viewfinder,
+    act: (WatchAction) -> Unit,
+    onOpenScenes: () -> Unit,
+) {
+    Haptics(view)
+    if (view.ambient) {
+        AmbientScreen(view)
+        return
+    }
+    var focusAt by remember { mutableStateOf<Offset?>(null) }
+    LaunchedEffect(focusAt) {
+        if (focusAt != null) {
+            delay(FOCUS_MS)
+            focusAt = null
+        }
+    }
+    Box(Modifier.fillMaxSize().then(viewfinderInput(act) { focusAt = it })) {
+        PreviewSlot()
+        focusAt?.let { FocusBracket(it, Modifier.fillMaxSize()) }
+        TopStatus(view, onOpenScenes, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
+        val countdown = view.countdown
+        if (countdown != null) {
+            Countdown(countdown) { act(WatchAction.CancelCountdown) }
+        } else {
+            BottomControls(view, act)
+        }
+        ShotOverlay(view.shot)
+    }
+}
+
+/** Geser mengganti mode, tap menaruh fokus, crown memutar preset lensa. */
+@Composable
+private fun viewfinderInput(
+    act: (WatchAction) -> Unit,
+    onFocus: (Offset) -> Unit,
+): Modifier {
+    val requester = remember { FocusRequester() }
+    var turned by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) { requester.requestFocus() }
+    return Modifier
+        .onRotaryScrollEvent {
+            turned += it.verticalScrollPixels
+            if (abs(turned) >= ROTARY_STEP) {
+                turned = 0f
+                act(WatchAction.NextLens)
+            }
+            true
+        }.focusRequester(requester)
+        .focusable()
+        .pointerInput(Unit) { detectTapGestures { onFocus(it) } }
+        .pointerInput(Unit) {
+            var dragged = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dragged = 0f },
+                onDragEnd = {
+                    if (abs(dragged) > SWIPE_DP.dp.toPx()) {
+                        act(if (dragged < 0) WatchAction.NextMode else WatchAction.PreviousMode)
+                    }
+                },
+            ) { _, amount -> dragged += amount }
+        }
+}
+
+@Composable
+private fun TopStatus(
+    view: Viewfinder,
+    onOpenScenes: () -> Unit,
+    modifier: Modifier,
+) {
+    val recording = view.recordingSeconds
+    val debug = modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenScenes() }) }
+    if (recording != null) {
+        val time = "%02d:%02d".format(recording / SECONDS_PER_MINUTE, recording % SECONDS_PER_MINUTE)
+        Box(debug.background(Scrim, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp)) {
+            Text(
+                "● " + stringResource(R.string.recording_pill, time),
+                color = FoldColors.Rec,
+                style = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+            )
+        }
+    } else {
+        val text = stringResource(R.string.status_pill, transportName(view.transport), view.fps, view.phoneBattery)
+        Pill("● $text", FoldColors.Live, debug)
+    }
+}
+
+@Composable
+private fun BottomControls(
+    view: Viewfinder,
+    act: (WatchAction) -> Unit,
+) {
+    val recording = view.recordingSeconds != null
+    val timer =
+        if (view.timer == TimerSetting.OFF) {
+            stringResource(R.string.timer_off)
+        } else {
+            stringResource(R.string.timer_seconds, view.timer.seconds)
+        }
+    val mode =
+        stringResource(
+            when (view.mode) {
+                CaptureMode.PHOTO -> R.string.mode_photo
+                CaptureMode.VIDEO -> R.string.mode_video
+                CaptureMode.PORTRAIT -> R.string.mode_portrait
+            },
+        )
+    Box(Modifier.fillMaxSize()) {
+        SideButton(
+            view.lens,
+            !recording,
+            { act(WatchAction.NextLens) },
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp),
+        )
+        SideButton(
+            timer,
+            !recording,
+            { act(WatchAction.CycleTimer) },
+            Modifier.align(Alignment.BottomCenter).offset(x = (-64).dp).padding(bottom = 34.dp),
+        )
+        ShutterButton(
+            recording,
+            view.mode == CaptureMode.VIDEO,
+            { act(WatchAction.Shutter) },
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+        )
+        SideButton(
+            mode,
+            !recording,
+            { act(WatchAction.NextMode) },
+            Modifier.align(Alignment.BottomCenter).offset(x = 64.dp).padding(bottom = 34.dp),
+        )
+    }
+}
+
+@Composable
+private fun Countdown(
+    seconds: Int,
+    onCancel: () -> Unit,
+) {
+    BackHandler(onBack = onCancel)
+    Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$seconds", color = Color.White, style = TextStyle(fontSize = 76.sp, fontWeight = FontWeight.Bold))
+            Pill(stringResource(R.string.tap_to_cancel), null)
+        }
+    }
+}
+
+@Composable
+private fun ShotOverlay(shot: ShotFeedback?) {
+    val flash = remember { Animatable(0f) }
+    LaunchedEffect(shot) {
+        if (shot == ShotFeedback.Taken) {
+            flash.snapTo(1f)
+            flash.animateTo(0f, tween(FLASH_MS))
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
+    val message =
+        when (shot) {
+            ShotFeedback.Taken -> stringResource(R.string.shot_taken)
+            is ShotFeedback.Failed ->
+                stringResource(
+                    if (shot.reason == FailReason.NO_REPLY) R.string.fail_no_reply else R.string.fail_camera,
+                )
+            null -> return
+        }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Pill(message, if (shot == ShotFeedback.Taken) null else FoldColors.Amber)
+    }
+}
+
+@Composable
+private fun Haptics(view: Viewfinder) {
+    val host = LocalView.current
+    LaunchedEffect(view.countdown) {
+        view.countdown?.let {
+            host.performHapticFeedback(if (it == 1) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+    LaunchedEffect(view.shot) {
+        when (view.shot) {
+            ShotFeedback.Taken -> host.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            is ShotFeedback.Failed -> host.performHapticFeedback(HapticFeedbackConstants.REJECT)
+            null -> Unit
+        }
+    }
+    LaunchedEffect(view.mode, view.lens) { host.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+}
+
+@Composable
+private fun AmbientScreen(view: Viewfinder) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(transportName(view.transport), color = FoldColors.Muted, textAlign = TextAlign.Center)
+            Box(Modifier.size(FoldDimens.Shutter).border(2.dp, FoldColors.Muted, CircleShape))
+        }
+    }
+}

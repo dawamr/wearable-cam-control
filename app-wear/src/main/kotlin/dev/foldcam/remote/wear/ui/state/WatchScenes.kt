@@ -1,0 +1,20 @@
+package dev.foldcam.remote.wear.ui.state
+
+import dev.foldcam.remote.design.TransportKind
+
+private const val SAMPLE_CODE = "482913"
+
+/** Layar yang bisa dibuka langsung di perangkat: `--es scene <nama>`. */
+val watchScenes: Map<String, WatchUiState> =
+    linkedMapOf(
+        "ready" to WatchUiState.Ready(defaultViewfinder),
+        "countdown" to WatchUiState.Ready(defaultViewfinder.copy(timer = TimerSetting.S3, countdown = 3)),
+        "taken" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Taken)),
+        "failed" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Failed(FailReason.CAMERA_NOT_FOREGROUND))),
+        "recording" to WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42)),
+        "ambient" to WatchUiState.Ready(defaultViewfinder.copy(ambient = true)),
+        "unpaired" to WatchUiState.Unpaired,
+        "pairing" to WatchUiState.Pairing(SAMPLE_CODE),
+        "connecting" to WatchUiState.Connecting(TransportKind.BLUETOOTH),
+        "disconnected" to WatchUiState.Disconnected(defaultViewfinder),
+    )
