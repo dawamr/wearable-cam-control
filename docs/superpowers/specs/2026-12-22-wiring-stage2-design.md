@@ -1,6 +1,6 @@
 # FoldCam Remote: tahap 2 — pairing, sambung ulang, pindah jalur
 
-Tanggal: 22 Desember 2026. Status: draf, menunggu persetujuan pemilik.
+Tanggal: 22 Desember 2026. Status: disetujui pemilik (22 Desember 2026).
 
 Lanjutan `2026-12-22-wiring-v0.1-design.md` (tahap 1 sudah jalan lewat Wi-Fi; uji Bluetooth-nya belum, lihat `foldcam-qvp`).
 
