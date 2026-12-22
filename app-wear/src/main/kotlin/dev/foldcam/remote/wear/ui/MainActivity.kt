@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -34,10 +35,11 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.transport.AndroidConnectors
-import dev.foldcam.remote.transport.LinkSelector
+import dev.foldcam.remote.transport.PhoneSelector
 import dev.foldcam.remote.wear.BuildConfig
-import dev.foldcam.remote.wear.session.AndroidWatchLink
+import dev.foldcam.remote.wear.session.DataStorePhoneRegistry
 import dev.foldcam.remote.wear.session.RealWatchSource
+import dev.foldcam.remote.wear.session.toWatch
 import dev.foldcam.remote.wear.ui.screens.ConnectingScreen
 import dev.foldcam.remote.wear.ui.screens.DisconnectedScreen
 import dev.foldcam.remote.wear.ui.screens.LivePreview
@@ -72,10 +74,13 @@ class WatchViewModel : ViewModel() {
     }
 
     private fun real(context: Context): RealWatchSource {
-        val selector = LinkSelector(AndroidConnectors(context, BuildConfig.LINK_TOKEN))
-        return RealWatchSource(viewModelScope, { AndroidWatchLink(selector.open()) }, Dispatchers.IO) {
-            UUID.randomUUID().toString()
-        }
+        val connectors = AndroidConnectors(context)
+        val registry = DataStorePhoneRegistry(context)
+        // Nama yang tampil di layar pairing HP.
+        val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
+        val selector = PhoneSelector(connectors, registry, name, connectors::pairingCandidates)
+        val open = { lookForPairing: Boolean -> selector.open(lookForPairing).toWatch(registry) }
+        return RealWatchSource(viewModelScope, open, Dispatchers.IO) { UUID.randomUUID().toString() }
     }
 
     override fun onCleared() {
@@ -160,9 +165,9 @@ private fun WatchScreen(
     BasicSwipeToDismissBox(onDismissed = onExit) { isBackground ->
         if (isBackground) return@BasicSwipeToDismissBox
         when (state) {
-            WatchUiState.Unpaired -> UnpairedScreen()
+            WatchUiState.Unpaired -> UnpairedScreen { act(WatchAction.Reconnect) }
             is WatchUiState.Pairing ->
-                PairingScreen(state.code, { act(WatchAction.ConfirmPairing) }, { act(WatchAction.CancelPairing) })
+                PairingScreen(state, { act(WatchAction.ConfirmPairing) }, { act(WatchAction.CancelPairing) })
             is WatchUiState.Connecting -> ConnectingScreen(state.transport)
             is WatchUiState.Disconnected, is WatchUiState.Ready -> Unit
         }

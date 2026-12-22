@@ -9,21 +9,10 @@ fun reduce(
 ): WatchUiState =
     when (state) {
         is WatchUiState.Ready -> reduceReady(state, action)
-        is WatchUiState.Pairing ->
-            when (action) {
-                WatchAction.ConfirmPairing -> WatchUiState.Connecting(TransportKind.WIFI)
-                WatchAction.CancelPairing -> WatchUiState.Unpaired
-                else -> state
-            }
-        is WatchUiState.Connecting -> connecting(state, action)
-        is WatchUiState.Disconnected ->
-            when (action) {
-                WatchAction.Reconnect -> WatchUiState.Connecting(state.last.transport, state.last)
-                is WatchAction.Connected -> WatchUiState.Ready(action.view ?: state.last)
-                else -> state
-            }
-        WatchUiState.Unpaired ->
-            if (action is WatchAction.PairingOffered) WatchUiState.Pairing(action.code) else state
+        is WatchUiState.Pairing -> reducePairing(state, action)
+        is WatchUiState.Connecting -> reduceConnecting(state, action)
+        is WatchUiState.Disconnected -> reduceDisconnected(state, action)
+        WatchUiState.Unpaired -> reduceUnpaired(action)
     }
 
 val defaultViewfinder =
@@ -37,28 +26,14 @@ val defaultViewfinder =
         lenses = listOf("0.6×", "1×", "3×"),
     )
 
-private fun connecting(
-    state: WatchUiState.Connecting,
-    action: WatchAction,
-): WatchUiState =
-    when (action) {
-        is WatchAction.Connected -> WatchUiState.Ready(action.view ?: state.resume ?: defaultViewfinder)
-        WatchAction.LinkLost ->
-            state.resume?.let { WatchUiState.Disconnected(it, LinkProblem.CONNECT_FAILED) } ?: WatchUiState.Unpaired
-        else -> state
-    }
-
 private fun reduceReady(
     state: WatchUiState.Ready,
     action: WatchAction,
 ): WatchUiState {
     val view = state.view
     return when (action) {
-        WatchAction.LinkLost ->
-            WatchUiState.Disconnected(
-                view.copy(countdown = null, recordingSeconds = null, shot = null),
-                shotUnconfirmed = view.shot is ShotFeedback.Pending,
-            )
+        WatchAction.LinkLost -> view.ended(LinkProblem.LINK_LOST)
+        is WatchAction.LinkEnded -> view.ended(action.problem)
         WatchAction.Shutter -> WatchUiState.Ready(view.shutter())
         WatchAction.CancelCountdown -> WatchUiState.Ready(view.copy(countdown = null))
         WatchAction.Tick -> WatchUiState.Ready(view.tick())
@@ -71,6 +46,13 @@ private fun reduceReady(
         else -> WatchUiState.Ready(view.setting(action))
     }
 }
+
+private fun Viewfinder.ended(problem: LinkProblem) =
+    WatchUiState.Disconnected(
+        copy(countdown = null, recordingSeconds = null, shot = null),
+        problem,
+        shotUnconfirmed = shot is ShotFeedback.Pending,
+    )
 
 /** Pengaturan terkunci selama hitung mundur dan merekam. */
 private fun Viewfinder.setting(action: WatchAction): Viewfinder {

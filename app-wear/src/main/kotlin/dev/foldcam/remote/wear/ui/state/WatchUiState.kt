@@ -50,13 +50,15 @@ data class Viewfinder(
     val features: Set<Feature> = Feature.entries.toSet(),
 )
 
-enum class LinkProblem { LINK_LOST, CONNECT_FAILED }
+enum class LinkProblem { LINK_LOST, CONNECT_FAILED, SESSION_ENDED, UPDATE_NEEDED }
 
 sealed interface WatchUiState {
     data object Unpaired : WatchUiState
 
     data class Pairing(
         val code: String,
+        /** Cocok sudah ditekan; menunggu HP. */
+        val waiting: Boolean = false,
     ) : WatchUiState
 
     data class Connecting(
@@ -96,6 +98,17 @@ sealed interface WatchAction {
     data object ConfirmPairing : WatchAction
 
     data object CancelPairing : WatchAction
+
+    /** HP juga sudah setuju dan kunci tersimpan. */
+    data object Paired : WatchAction
+
+    /** Tidak ada HP terpasang dan tidak ada yang menawarkan kode. */
+    data object NotPaired : WatchAction
+
+    /** Sambungan berakhir dengan sebab yang diketahui. */
+    data class LinkEnded(
+        val problem: LinkProblem,
+    ) : WatchAction
 
     data object LinkLost : WatchAction
 

@@ -21,11 +21,15 @@
     <string name="unpaired_body">Buka FoldCam di HP</string>
     <string name="pairing_title">Kode sama?</string>
     <string name="pairing_confirm">Cocok</string>
+    <string name="pairing_waiting">Tekan Pasangkan di HP</string>
+    <string name="search_again">Cari lagi</string>
     <string name="cancel">Batal</string>
     <string name="connecting">Menghubungkan lewat %1$s…</string>
     <string name="disconnected_title">Terputus</string>
     <string name="disconnected_body">Sambungan ke HP hilang</string>
-    <string name="disconnected_failed">Tidak bisa menghubungi HP</string>
+    <string name="disconnected_failed">Mulai sesi di HP</string>
+    <string name="disconnected_ended">Sesi diakhiri di HP</string>
+    <string name="disconnected_update">Perbarui FoldCam di HP dan jam</string>
     <string name="reconnect">Hubungkan lagi</string>
     <string name="fail_press">Shutter gagal</string>
     <string name="shot_unconfirmed">Foto belum tentu terambil</string>

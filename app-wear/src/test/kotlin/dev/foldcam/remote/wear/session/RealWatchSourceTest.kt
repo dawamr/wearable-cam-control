@@ -3,6 +3,8 @@ package dev.foldcam.remote.wear.session
 import android.view.Surface
 import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.protocol.ControlMessage
+import dev.foldcam.remote.transport.PhoneId
+import dev.foldcam.remote.transport.VersionException
 import dev.foldcam.remote.wear.ui.state.FailReason
 import dev.foldcam.remote.wear.ui.state.LinkProblem
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
@@ -47,12 +49,20 @@ class RealWatchSourceTest {
     private val links = mutableListOf<FakeLink>()
     private var reachable = true
 
+    /** Jawaban pembuka berikutnya; null berarti sambungan biasa. */
+    private var answer: (() -> WatchOpened)? = null
+
+    /** Nilai lookForPairing tiap kali membuka. */
+    private val opens = mutableListOf<Boolean>()
+    private val phone = PhoneId("AA:BB", "Meizu", "w1", ByteArray(32))
+
     private fun TestScope.source(): RealWatchSource {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         var id = 0
-        val open = {
+        val open = { lookForPairing: Boolean ->
+            opens += lookForPairing
             if (!reachable) throw IOException("HP tidak menyala")
-            FakeLink(TransportKind.WIFI).also { links += it }
+            answer?.invoke() ?: WatchOpened.Link(FakeLink(TransportKind.WIFI).also { links += it }, phone)
         }
         val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
         return RealWatchSource(scope, open, dispatcher) { "id${id++}" }.also { it.connect() }
@@ -178,5 +188,96 @@ class RealWatchSourceTest {
 
             assertEquals(LinkProblem.LINK_LOST, (source.state.value as WatchUiState.Disconnected).problem)
             assertTrue(links.single().closed)
+        }
+
+    private fun offer(
+        confirm: () -> Unit = {},
+        cancel: () -> Unit = {},
+    ): () -> WatchOpened = { WatchOpened.Offer("482913", confirm, cancel) }
+
+    @Test
+    fun offerShowsTheCodeAndConfirmConnects() =
+        runTest {
+            var source: RealWatchSource? = null
+            var whileConfirming: WatchUiState? = null
+            answer =
+                offer(confirm = {
+                    whileConfirming = source?.state?.value
+                    answer = null
+                })
+            source = source()
+            assertEquals(WatchUiState.Pairing("482913"), source.state.value)
+
+            source.dispatch(WatchAction.ConfirmPairing)
+
+            assertEquals(WatchUiState.Pairing("482913", waiting = true), whileConfirming)
+            assertTrue(source.state.value is WatchUiState.Ready)
+            assertEquals(listOf(true, false), opens)
+        }
+
+    @Test
+    fun cancelGoesBackToUnpaired() =
+        runTest {
+            var cancelled = false
+            answer = offer(cancel = { cancelled = true })
+            val source = source()
+
+            source.dispatch(WatchAction.CancelPairing)
+            advanceTimeBy(60_000)
+
+            assertTrue(cancelled)
+            assertEquals(WatchUiState.Unpaired, source.state.value)
+            assertEquals("tawaran yang dibatalkan tidak boleh muncul lagi sendiri", 1, opens.size)
+        }
+
+    @Test
+    fun rejectedPairingEndsAtUnpaired() =
+        runTest {
+            answer = offer(confirm = { throw IOException("Pemasangan dibatalkan") })
+            val source = source()
+
+            source.dispatch(WatchAction.ConfirmPairing)
+            advanceTimeBy(60_000)
+
+            assertEquals(WatchUiState.Unpaired, source.state.value)
+            assertEquals(1, opens.size)
+        }
+
+    @Test
+    fun noPhoneLeftShowsUnpairedAndSearchingAgainLooksForPairing() =
+        runTest {
+            answer = { WatchOpened.NotPaired }
+            val source = source()
+            assertEquals(WatchUiState.Unpaired, source.state.value)
+
+            answer = null
+            source.dispatch(WatchAction.Reconnect)
+
+            assertTrue(source.state.value is WatchUiState.Ready)
+            assertEquals(true, opens.last())
+        }
+
+    @Test
+    fun byeShowsSessionEnded() =
+        runTest {
+            val source = source()
+
+            links.single().events.message(ControlMessage.Bye)
+            links.single().events.lost()
+
+            assertEquals(LinkProblem.SESSION_ENDED, (source.state.value as WatchUiState.Disconnected).problem)
+            assertTrue(links.single().closed)
+        }
+
+    @Test
+    fun oldVersionAsksForUpdateAndStops() =
+        runTest {
+            answer = { throw VersionException() }
+            val source = source()
+
+            advanceTimeBy(60_000)
+
+            assertEquals(LinkProblem.UPDATE_NEEDED, (source.state.value as WatchUiState.Disconnected).problem)
+            assertEquals(1, opens.size)
         }
 }

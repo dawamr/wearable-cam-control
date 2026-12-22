@@ -116,8 +116,10 @@ class WatchReducerTest {
     fun aFailedConnectionDoesNotSpinForever() {
         val failed = ready().act(WatchAction.LinkLost, WatchAction.Reconnect, WatchAction.LinkLost)
         assertEquals(LinkProblem.CONNECT_FAILED, (failed as WatchUiState.Disconnected).problem)
-        val fresh: WatchUiState = WatchUiState.Connecting(TransportKind.WIFI)
-        assertEquals(WatchUiState.Unpaired, fresh.act(WatchAction.LinkLost))
+        // Sesudah pairing belum ada keadaan lama; gagal menyambung tetap bukan "belum dipasangkan".
+        val fresh: WatchUiState = WatchUiState.Connecting(TransportKind.BLUETOOTH)
+        assertEquals(LinkProblem.CONNECT_FAILED, (fresh.act(WatchAction.LinkLost) as WatchUiState.Disconnected).problem)
+        assertEquals(WatchUiState.Unpaired, fresh.act(WatchAction.NotPaired))
     }
 
     @Test
@@ -134,9 +136,32 @@ class WatchReducerTest {
     }
 
     @Test
-    fun pairingLeadsToConnectingOrBackToUnpaired() {
+    fun pairingWaitsForThePhoneThenConnects() {
         val pairing: WatchUiState = WatchUiState.Pairing("482913")
-        assertEquals(WatchUiState.Connecting(TransportKind.WIFI), pairing.act(WatchAction.ConfirmPairing))
+        val waiting = pairing.act(WatchAction.ConfirmPairing)
+
+        assertEquals(WatchUiState.Pairing("482913", waiting = true), waiting)
+        assertEquals(WatchUiState.Connecting(TransportKind.BLUETOOTH), waiting.act(WatchAction.Paired))
+        assertEquals(WatchUiState.Unpaired, waiting.act(WatchAction.LinkLost))
         assertEquals(WatchUiState.Unpaired, pairing.act(WatchAction.CancelPairing))
+    }
+
+    @Test
+    fun anOfferInterruptsConnectingAndDisconnected() {
+        val connecting: WatchUiState = WatchUiState.Connecting(TransportKind.BLUETOOTH)
+        val lost = ready().act(WatchAction.LinkLost)
+
+        listOf(connecting, lost).forEach {
+            assertEquals(WatchUiState.Pairing("111222"), it.act(WatchAction.PairingOffered("111222")))
+        }
+    }
+
+    @Test
+    fun anEndedSessionKeepsItsReason() {
+        val ended = ready().act(WatchAction.Shutter, WatchAction.LinkEnded(LinkProblem.SESSION_ENDED))
+
+        assertEquals(LinkProblem.SESSION_ENDED, (ended as WatchUiState.Disconnected).problem)
+        assertEquals(true, ended.shotUnconfirmed)
+        assertEquals(ended, ended.act(WatchAction.LinkLost))
     }
 }

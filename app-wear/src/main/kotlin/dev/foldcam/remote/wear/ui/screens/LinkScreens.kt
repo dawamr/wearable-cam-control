@@ -33,6 +33,7 @@ import dev.foldcam.remote.design.FoldDimens
 import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.wear.R
 import dev.foldcam.remote.wear.ui.state.LinkProblem
+import dev.foldcam.remote.wear.ui.state.WatchUiState
 import kotlinx.coroutines.delay
 
 private const val DIM = 0.55f
@@ -87,30 +88,31 @@ private fun ActionButton(
 }
 
 @Composable
-fun UnpairedScreen() {
+fun UnpairedScreen(onSearch: () -> Unit) {
     Centered {
         Title(stringResource(R.string.unpaired_title))
         Body(stringResource(R.string.unpaired_body))
+        ActionButton(stringResource(R.string.search_again), true, onSearch)
     }
 }
 
 @Composable
 fun PairingScreen(
-    code: String,
+    screen: WatchUiState.Pairing,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
     Centered {
-        Title(stringResource(R.string.pairing_title))
+        Title(stringResource(if (screen.waiting) R.string.pairing_waiting else R.string.pairing_title))
         Text(
-            code.chunked(code.length / 2).joinToString(" "),
+            screen.code.chunked(screen.code.length / 2).joinToString(" "),
             color = FoldColors.Text,
             style = TextStyle(fontSize = 28.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionButton(stringResource(R.string.cancel), false, onCancel)
-            ActionButton(stringResource(R.string.pairing_confirm), true, onConfirm)
+            if (!screen.waiting) ActionButton(stringResource(R.string.pairing_confirm), true, onConfirm)
         }
     }
 }
@@ -122,6 +124,14 @@ fun ConnectingScreen(transport: TransportKind) {
         Body(stringResource(R.string.connecting, transportName(transport)))
     }
 }
+
+private fun LinkProblem.message() =
+    when (this) {
+        LinkProblem.LINK_LOST -> R.string.disconnected_body
+        LinkProblem.CONNECT_FAILED -> R.string.disconnected_failed
+        LinkProblem.SESSION_ENDED -> R.string.disconnected_ended
+        LinkProblem.UPDATE_NEEDED -> R.string.disconnected_update
+    }
 
 @Composable
 fun DisconnectedScreen(
@@ -139,11 +149,7 @@ fun DisconnectedScreen(
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = DIM)))
     Centered {
         Title(stringResource(R.string.disconnected_title))
-        Body(
-            stringResource(
-                if (problem == LinkProblem.LINK_LOST) R.string.disconnected_body else R.string.disconnected_failed,
-            ),
-        )
+        Body(stringResource(problem.message()))
         if (shotUnconfirmed) Body(stringResource(R.string.shot_unconfirmed))
         ActionButton(stringResource(R.string.reconnect), true, onReconnect)
     }

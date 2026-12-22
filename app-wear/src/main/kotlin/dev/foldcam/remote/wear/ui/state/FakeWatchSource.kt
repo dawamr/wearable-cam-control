@@ -59,7 +59,8 @@ class FakeWatchSource(
         current.update { reduce(it, action) }
         val (wait, next) =
             when (action) {
-                WatchAction.ConfirmPairing, WatchAction.Reconnect -> CONNECT_MS to WatchAction.Connected()
+                WatchAction.ConfirmPairing -> CONNECT_MS to WatchAction.Paired
+                WatchAction.Paired, WatchAction.Reconnect -> CONNECT_MS to WatchAction.Connected()
                 WatchAction.CancelPairing -> OFFER_MS to WatchAction.PairingOffered(FAKE_CODE)
                 is WatchAction.Connected, is WatchAction.PairingOffered, WatchAction.LinkLost -> {
                     follow?.cancel()
