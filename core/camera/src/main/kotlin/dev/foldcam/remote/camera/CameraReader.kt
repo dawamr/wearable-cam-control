@@ -34,9 +34,12 @@ fun readCamera(
     nodes: List<ScreenNode>,
 ): ControlMessage.Camera {
     val controls = profile?.controls ?: return ControlMessage.Camera(open = profile != null)
-    val mode = nodes.firstNotNullOfOrNull { controls.modeRoots[it.id] } ?: CameraMode.OTHER
+    val root = nodes.firstNotNullOfOrNull { controls.modeRoots[it.id] }
+    // Tanpa akar mode maupun shutter (dialog kamera, layar peralihan) tidak ada yang terbukti, termasuk
+    // "tidak merekam": dilaporkan tidak terbaca supaya jam mempertahankan keadaan terakhir.
+    if (root == null && nodes.none { it.id in profile.shutterIds }) return ControlMessage.Camera(open = false)
+    val mode = root ?: CameraMode.OTHER
     val chips = lensChips(controls, nodes)
-    val recording = mode == CameraMode.VIDEO && nodes.any { it.id in controls.recordingIds }
     return ControlMessage.Camera(
         open = true,
         mode = mode,
@@ -44,8 +47,17 @@ fun readCamera(
         modes = SELECTABLE,
         lenses = chips.map { it.lens },
         lens = chips.firstOrNull { it.selected }?.lens,
-        recordingSeconds = if (recording) seconds(nodes.firstOrNull { it.id == controls.recordingTimeId }?.text) else null,
+        recordingSeconds = if (mode == CameraMode.VIDEO) recordingSeconds(controls, nodes) else null,
     )
+}
+
+/** Tombol rekam bisa tersembunyi (zoom digeser), jadi jam yang berjalan juga berarti merekam. */
+private fun recordingSeconds(
+    controls: CameraControls,
+    nodes: List<ScreenNode>,
+): Int? {
+    val clock = seconds(nodes.firstOrNull { it.id == controls.recordingTimeId }?.text)
+    return clock.takeIf { it > 0 || nodes.any { node -> node.id in controls.recordingIds } }
 }
 
 /** Judul mode yang ditekan untuk menuju [target]; bila ia tergeser keluar, judul lain dulu. */

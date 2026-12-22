@@ -100,19 +100,20 @@ class CameraCommands(
 
         fun await(done: (ControlMessage.Camera) -> Boolean): Seen {
             var latest = ControlMessage.Camera(open = false)
-            var failure: String? = FailureReason.NOT_CONFIRMED
-            while (failure == FailureReason.NOT_CONFIRMED && polls > 0 && System.nanoTime() < deadline) {
+            var confirmed = false
+            while (!confirmed && polls > 0 && System.nanoTime() < deadline) {
                 polls--
                 sleep(pollMs)
                 latest = camera.read()
-                failure =
-                    when {
-                        // Kamera yang tidak di depan tidak bisa membuktikan apa pun, termasuk "tidak merekam".
-                        !latest.open -> FailureReason.CAMERA_NOT_FOREGROUND
-                        done(latest) -> null
-                        else -> FailureReason.NOT_CONFIRMED
-                    }
+                // Layar yang tidak terbaca tidak membuktikan apa pun, termasuk "tidak merekam": tunggu.
+                confirmed = latest.open && done(latest)
             }
+            val failure =
+                when {
+                    confirmed -> null
+                    !latest.open -> FailureReason.CAMERA_NOT_FOREGROUND
+                    else -> FailureReason.NOT_CONFIRMED
+                }
             return Seen(latest, failure)
         }
     }

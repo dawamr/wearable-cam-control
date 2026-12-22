@@ -124,6 +124,14 @@ class CameraCommandsTest {
     }
 
     @Test
+    fun anUnreadableFrameWhileConfirmingIsWaitedOut() {
+        val fake = FakeCamera(camera(VIDEO, recording = 4), CLOSED, camera(VIDEO))
+
+        assertNull(fake.run(STOP))
+        assertEquals(listOf("shutter"), fake.presses)
+    }
+
+    @Test
     fun anUnconfirmedRecordIsReportedAfterTheBudget() {
         val fake = FakeCamera(camera(VIDEO))
 

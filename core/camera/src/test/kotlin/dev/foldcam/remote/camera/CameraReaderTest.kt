@@ -88,13 +88,31 @@ class CameraReaderTest {
 
     @Test
     fun unknownRootIsOther() {
-        assertEquals(CameraMode.OTHER, read(listOf(node("camera_panorama_root"))).mode)
+        assertEquals(CameraMode.OTHER, read(listOf(node("camera_panorama_root"), node("shutter_button"))).mode)
         assertEquals(CameraMode.OTHER, read(listOf(node("camera_time_lapse_root"))).mode)
     }
 
     @Test
+    fun aScreenWithoutModeOrShutterProvesNothing() {
+        // Dialog kamera (memori penuh, panas) atau layar peralihan: jam harus mempertahankan REC terakhir.
+        val dialog = listOf(node("bx_zoom_first", "1x"), node("recording_time", "00:00:05"))
+
+        assertEquals(ControlMessage.Camera(open = false), read(dialog))
+        assertEquals(ControlMessage.Camera(open = false), read(emptyList()))
+    }
+
+    @Test
+    fun aRunningClockMeansRecordingEvenWithTheRecordingButtonsHidden() {
+        fun recording(clock: String) = read(listOf(node("camera_video_root"), node("recording_time", clock))).recordingSeconds
+
+        assertEquals(12, recording("00:00:12"))
+        assertNull(recording("00:00:00"))
+    }
+
+    @Test
     fun chipsWithEmptyTextAreDropped() {
-        val camera = read(listOf(node("bx_zoom_first", ""), node("bx_zoom_second", "1x"), node("bx_zoom_third")))
+        val chips = listOf(node("bx_zoom_first", ""), node("bx_zoom_second", "1x"), node("bx_zoom_third"))
+        val camera = read(chips + node("camera_photo_root"))
 
         assertEquals(listOf("1"), camera.lenses)
         assertEquals("1", camera.lens)
