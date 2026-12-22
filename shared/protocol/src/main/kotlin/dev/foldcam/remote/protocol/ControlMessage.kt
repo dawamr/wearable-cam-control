@@ -14,8 +14,58 @@ sealed interface ControlMessage {
     @SerialName("hello")
     data class Hello(
         val protocolVersion: Int,
-        val token: String,
+        val watchId: String = "",
+        val channel: Channel = Channel.CONTROL,
+        val nonce: String = "",
     ) : ControlMessage
+
+    @Serializable
+    @SerialName("challenge")
+    data class Challenge(
+        val nonce: String,
+        val proof: String,
+    ) : ControlMessage
+
+    @Serializable
+    @SerialName("proof")
+    data class Proof(
+        val proof: String,
+    ) : ControlMessage
+
+    @Serializable
+    @SerialName("rejected")
+    data class Rejected(
+        val reason: RejectReason,
+    ) : ControlMessage
+
+    /** HP mengakhiri sesi dengan sengaja. */
+    @Serializable
+    @SerialName("bye")
+    data object Bye : ControlMessage
+
+    @Serializable
+    @SerialName("pair_request")
+    data class PairRequest(
+        val watchId: String,
+        val watchName: String,
+    ) : ControlMessage
+
+    /** Hanya lewat kanal pairing Bluetooth, yang sudah dienkripsi oleh pemasangan perangkat. */
+    @Serializable
+    @SerialName("pair_offer")
+    data class PairOffer(
+        val code: String,
+        val key: String,
+        val phoneName: String,
+    ) : ControlMessage
+
+    @Serializable
+    @SerialName("pair_confirm")
+    data object PairConfirm : ControlMessage
+
+    @Serializable
+    @SerialName("pair_done")
+    data object PairDone : ControlMessage
 
     /** Balasan HP untuk hello di kanal kontrol; [host] adalah alamat Wi-Fi HP, null bila tidak ada. */
     @Serializable
@@ -28,6 +78,8 @@ sealed interface ControlMessage {
     @SerialName("status")
     data class Status(
         val batteryPercent: Int,
+        /** Alamat Wi-Fi HP saat ini, untuk pindah balik dari Bluetooth. */
+        val host: String? = null,
     ) : ControlMessage
 
     @Serializable
@@ -62,13 +114,19 @@ sealed interface ControlMessage {
     ) : ControlMessage
 }
 
+enum class Channel { CONTROL, VIDEO }
+
+enum class RejectReason { UNPAIRED, VERSION }
+
 /** Satu pesan JSON per baris. */
 object ControlCodec {
-    fun encode(message: ControlMessage): String = Json.encodeToString(ControlMessage.serializer(), message)
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun encode(message: ControlMessage): String = json.encodeToString(ControlMessage.serializer(), message)
 
     fun decode(line: String): ControlMessage? =
         try {
-            Json.decodeFromString(ControlMessage.serializer(), line)
+            json.decodeFromString(ControlMessage.serializer(), line)
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -90,12 +148,3 @@ object ControlCodec {
         }
     }
 }
-
-fun isValidHello(
-    message: ControlMessage?,
-    expectedToken: String,
-): Boolean =
-    expectedToken.isNotEmpty() &&
-        message is ControlMessage.Hello &&
-        message.protocolVersion == PROTOCOL_VERSION &&
-        message.token == expectedToken

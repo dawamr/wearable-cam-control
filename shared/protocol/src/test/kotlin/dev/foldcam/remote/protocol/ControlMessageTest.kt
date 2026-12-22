@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -19,7 +18,16 @@ class ControlMessageTest {
     fun everyMessageSurvivesARoundTrip() {
         val messages =
             listOf(
-                ControlMessage.Hello(PROTOCOL_VERSION, "token"),
+                ControlMessage.Hello(PROTOCOL_VERSION, "watch-1", Channel.VIDEO, "nonce"),
+                ControlMessage.Challenge("nonce", "proof"),
+                ControlMessage.Proof("proof"),
+                ControlMessage.Rejected(RejectReason.UNPAIRED),
+                ControlMessage.Bye,
+                ControlMessage.PairRequest("watch-1", "Galaxy Watch7"),
+                ControlMessage.PairOffer("123456", "a2V5", "Meizu"),
+                ControlMessage.PairConfirm,
+                ControlMessage.PairDone,
+                ControlMessage.Status(80, "192.168.1.2"),
                 ControlMessage.Shutter("a1"),
                 ControlMessage.ShotOk("a1"),
                 ControlMessage.ShotFailed("a1", "camera_not_foreground"),
@@ -38,21 +46,6 @@ class ControlMessageTest {
         assertNull(ControlCodec.decode("bukan json"))
         assertNull(ControlCodec.decode("""{"type":"zoom"}"""))
         assertNull(ControlCodec.decode("""{"type":"shutter"}"""))
-    }
-
-    @Test
-    fun helloIsValidOnlyWithMatchingVersionAndToken() {
-        assertTrue(isValidHello(ControlMessage.Hello(2, "secret"), "secret"))
-        assertFalse(isValidHello(ControlMessage.Hello(2, "other"), "secret"))
-        assertFalse(isValidHello(ControlMessage.Hello(3, "secret"), "secret"))
-        assertFalse(isValidHello(ControlMessage.Shutter("secret"), "secret"))
-        assertFalse(isValidHello(null, "secret"))
-        assertFalse(isValidHello(ControlMessage.Hello(2, ""), ""))
-    }
-
-    @Test
-    fun helloOfVersionOneIsRejected() {
-        assertFalse(isValidHello(ControlMessage.Hello(1, "secret"), "secret"))
     }
 
     @Test
