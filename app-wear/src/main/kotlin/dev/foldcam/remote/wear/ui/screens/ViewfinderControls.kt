@@ -2,7 +2,6 @@ package dev.foldcam.remote.wear.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -15,9 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,8 +37,8 @@ import dev.foldcam.remote.wear.ui.state.WatchAction
 import dev.foldcam.remote.wear.ui.state.lowBattery
 
 // Semua ukuran dihitung dari tepi layar, jadi ikut di jam yang lebih besar.
-private val STATUS_CENTER = 12.dp
-private val MODE_CENTER = 33.dp
+internal val STATUS_CENTER = 12.dp
+internal val MODE_CENTER = 33.dp
 private val PILL_WIDTH = 86.dp
 private val PILL_HEIGHT = 24.dp
 private val EDGE = 6.dp
@@ -49,23 +46,15 @@ private val BELOW_CENTER = 18.dp
 private const val SECONDS_PER_MINUTE = 60
 
 /** Baris di puncak layar setinggi target sentuh, dengan pusat isinya di [center] dari tepi. */
-private fun Modifier.topRow(center: Dp) = offset(y = center - FoldDimens.SideButton / 2)
+internal fun Modifier.topRow(center: Dp) = offset(y = center - FoldDimens.SideButton / 2)
 
 /** Semua kontrol viewfinder: status dan mode di atas, zoom di jam 9, timer di jam 3, shutter di bawah. */
 @Composable
 fun BoxScope.ViewfinderControls(
     view: Viewfinder,
     act: (WatchAction) -> Unit,
-    onOpenScenes: () -> Unit,
 ) {
     val recording = view.recordingSeconds
-    // Tekan lama membuka daftar scene (hanya debug); di bawah target mode.
-    Box(
-        Modifier
-            .align(Alignment.TopCenter)
-            .size(FoldDimens.SideButton)
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenScenes() }) },
-    )
     if (recording != null) {
         RecPill(recording, Modifier.align(Alignment.TopCenter).topRow(MODE_CENTER))
     } else if (Feature.MODE in view.features) {
@@ -80,7 +69,7 @@ fun BoxScope.ViewfinderControls(
     }
     val guard = rememberTapGuard(recording != null)
     // Selagi mode diganti shutter menunggu HP membuktikannya.
-    val ready = view.cameraOpen && view.mode != CaptureMode.OTHER && view.shownMode == view.mode
+    val ready = view.mode != CaptureMode.OTHER && view.shownMode == view.mode
     ShutterButton(
         recording != null,
         view.shownMode == CaptureMode.VIDEO,
@@ -91,7 +80,7 @@ fun BoxScope.ViewfinderControls(
 }
 
 @Composable
-private fun TopStatus(
+internal fun TopStatus(
     view: Viewfinder,
     modifier: Modifier,
 ) {
@@ -113,7 +102,7 @@ private fun TopStatus(
 }
 
 @Composable
-private fun RecPill(
+internal fun RecPill(
     seconds: Int,
     modifier: Modifier,
 ) {
@@ -147,14 +136,13 @@ private fun ModePill(
                 CaptureMode.OTHER -> R.string.mode_other
             },
         )
-    val enabled = view.cameraOpen
     Box(modifier.size(FoldDimens.SideButton * 2, FoldDimens.SideButton), contentAlignment = Alignment.Center) {
         Row(
             Modifier.size(PILL_WIDTH, PILL_HEIGHT).clip(CircleShape).background(Scrim).padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            val arrow = Modifier.size(16.dp).alpha(if (enabled) 1f else 0.35f)
+            val arrow = Modifier.size(16.dp)
             Icon(R.drawable.ic_chevron_left, FoldColors.Muted, arrow)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(
@@ -168,8 +156,8 @@ private fun ModePill(
             Icon(R.drawable.ic_chevron_right, FoldColors.Muted, arrow)
         }
         Row(Modifier.fillMaxWidth()) {
-            ModeArrow(stringResource(R.string.previous_mode), enabled) { act(WatchAction.PreviousMode) }
-            ModeArrow(stringResource(R.string.next_mode), enabled) { act(WatchAction.NextMode) }
+            ModeArrow(stringResource(R.string.previous_mode)) { act(WatchAction.PreviousMode) }
+            ModeArrow(stringResource(R.string.next_mode)) { act(WatchAction.NextMode) }
         }
     }
 }
@@ -177,14 +165,13 @@ private fun ModePill(
 @Composable
 private fun ModeArrow(
     label: String,
-    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Box(
         Modifier
             .size(FoldDimens.SideButton)
             .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(onClick = onClick)
             .semantics { contentDescription = label },
     )
 }
@@ -197,7 +184,7 @@ private fun ZoomButton(
 ) {
     SideButton(
         stringResource(R.string.zoom_label, view.shownLens),
-        view.cameraOpen && view.lenses.size > 1,
+        view.lenses.size > 1,
         { act(WatchAction.NextLens) },
         modifier,
     ) {

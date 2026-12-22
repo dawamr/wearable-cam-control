@@ -85,12 +85,21 @@ fun ViewfinderScreen(
     val onFocus: ((Offset) -> Unit)? = if (focusFeedback) ({ focusAt = it }) else null
     Box(Modifier.fillMaxSize().then(viewfinderInput(act, onFocus))) {
         focusAt?.let { FocusBracket(it, Modifier.fillMaxSize()) }
+        // Tekan lama membuka daftar scene (hanya debug); di bawah semua kontrol.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .size(FoldDimens.SideButton)
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenScenes() }) },
+        )
         val countdown = view.countdown
-        if (countdown != null) {
-            val guard = rememberTapGuard(Unit, guardAppearance = true)
-            Countdown(countdown, view.timer.seconds) { guard { act(WatchAction.CancelCountdown) } }
-        } else {
-            ViewfinderControls(view, act, onOpenScenes)
+        when {
+            !view.cameraOpen -> BlockedOverlay(view)
+            countdown != null -> {
+                val guard = rememberTapGuard(Unit, guardAppearance = true)
+                Countdown(countdown, view.timer.seconds) { guard { act(WatchAction.CancelCountdown) } }
+            }
+            else -> ViewfinderControls(view, act)
         }
         if (view.recordingSeconds != null) StateRing(FoldColors.Rec)
         ShotOverlay(view)
@@ -168,12 +177,8 @@ private fun ShotOverlay(view: Viewfinder) {
     }
     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
     if (shot is ShotFeedback.Taken && view.cameraOpen) TakenCheck()
-    // Kamera yang tertutup menjelaskan kegagalan apa pun, jadi hanya itu yang disebut.
-    if (!view.cameraOpen) {
-        Notice(stringResource(if (view.serviceOff) R.string.fail_service_off else R.string.fail_camera), FoldColors.Amber)
-        return
-    }
-    if (shot is ShotFeedback.Failed) Notice(stringResource(shot.reason.message()), FoldColors.Amber)
+    // Kamera yang tertutup sudah menjelaskan kegagalan apa pun di layarnya sendiri.
+    if (shot is ShotFeedback.Failed && view.cameraOpen) Notice(stringResource(shot.reason.message()), FoldColors.Amber)
 }
 
 @Composable
@@ -200,7 +205,7 @@ private fun FailReason.message() =
 @Composable
 private fun Notice(
     message: String,
-    color: Color?,
+    color: Color,
 ) {
     // Di bawah pill mode: dua baris pun tidak menutup tombol samping.
     Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) {

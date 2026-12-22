@@ -26,17 +26,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Text
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.design.FoldDimens
+import dev.foldcam.remote.design.StateRing
 import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.wear.R
 import dev.foldcam.remote.wear.ui.state.LinkProblem
 import dev.foldcam.remote.wear.ui.state.WatchUiState
 import kotlinx.coroutines.delay
 
-private const val DIM = 0.55f
+private const val DIM = 0.72f
+private const val SPIN_ARC = 0.24f
 private const val DOUBLE_BUZZ_GAP_MS = 150L
 
 /** Layar di luar viewfinder: konten di tengah, dalam 82% diameter. */
@@ -60,7 +61,10 @@ private fun Title(text: String) =
     Text(text, color = FoldColors.Text, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold), textAlign = TextAlign.Center)
 
 @Composable
-private fun Body(text: String) = Text(text, color = FoldColors.Muted, style = TextStyle(fontSize = 12.sp), textAlign = TextAlign.Center)
+private fun Body(
+    text: String,
+    color: Color = FoldColors.Muted,
+) = Text(text, color = color, style = TextStyle(fontSize = 12.sp), textAlign = TextAlign.Center)
 
 @Composable
 private fun ActionButton(
@@ -117,10 +121,14 @@ fun PairingScreen(
     }
 }
 
+/** Cincin berputar: sedang mencari HP, preview belum berjalan. */
+@Composable
+private fun Searching() = StateRing(FoldColors.Signal, SPIN_ARC, spinning = true)
+
 @Composable
 fun ConnectingScreen(transport: TransportKind) {
+    Searching()
     Centered {
-        CircularProgressIndicator()
         Body(stringResource(R.string.connecting, transportName(transport)))
     }
 }
@@ -150,12 +158,13 @@ fun DisconnectedScreen(
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = DIM)))
+    if (retrying) Searching()
     Centered {
         Title(stringResource(R.string.disconnected_title))
         Body(stringResource(problem.message()))
         when {
             recordingUnconfirmed -> Body(stringResource(R.string.check_recording))
-            recording -> Body(stringResource(R.string.phone_still_recording))
+            recording -> Body(stringResource(R.string.phone_still_recording), FoldColors.Rec)
         }
         if (shotUnconfirmed) Body(stringResource(R.string.shot_unconfirmed))
         if (retrying) Body(stringResource(R.string.retrying))
