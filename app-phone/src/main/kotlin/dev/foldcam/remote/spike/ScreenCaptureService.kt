@@ -1,0 +1,302 @@
+package dev.foldcam.remote.spike
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.util.Log
+import android.view.Display
+import androidx.compose.runtime.mutableStateOf
+import dev.foldcam.remote.BuildConfig
+import dev.foldcam.remote.protocol.Endpoints
+import dev.foldcam.remote.protocol.FrameCodec
+import dev.foldcam.remote.protocol.VideoProfile
+import java.io.BufferedOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
+
+/** Memegang MediaProjection selama sesi; satu sink video aktif pada satu waktu. */
+class ScreenCaptureService : Service() {
+    private class Pipeline(
+        val encoder: AvcEncoder,
+        val cropper: GlCropper,
+        val out: OutputStream,
+        val onClosed: () -> Unit,
+    ) {
+        lateinit var sender: Thread
+    }
+
+    private val lock = Any()
+    private var projection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var pipeline: Pipeline? = null
+    private var width = 0
+    private var height = 0
+    private var densityDpi = 0
+    private var tcpSocket: ServerSocket? = null
+    private var tcpServer: LinkServer? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
+        if (intent?.action != ACTION_START) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (projection != null) return START_NOT_STICKY
+
+        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        val data = intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+        if (data == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startCapture(intent.getIntExtra(EXTRA_RESULT, 0), data)
+        return START_NOT_STICKY
+    }
+
+    /** Menggantikan sink lama. [onClosed] dipanggil tepat sekali saat sink ini dilepas. */
+    fun attachSink(
+        profile: VideoProfile,
+        out: OutputStream,
+        onClosed: () -> Unit,
+    ) {
+        synchronized(lock) {
+            val display = virtualDisplay
+            if (display == null) {
+                onClosed()
+                return
+            }
+            detachLocked()
+
+            lateinit var encoder: AvcEncoder
+            val queue = SendQueue { encoder.requestKeyframe() }
+            encoder = AvcEncoder(profile, queue)
+            val cropper =
+                GlCropper(encoder.inputSurface, profile.side, width, height, FramePacer(profile.fps)) { queue.isBackedUp }
+            val next = Pipeline(encoder, cropper, out, onClosed)
+            next.sender = thread(name = "foldcam-sender", start = false) { send(queue, next) }
+            pipeline = next
+            next.sender.start()
+            display.surface = cropper.surface
+            Log.i(TAG, "Sink terpasang: $profile, layar ${width}x$height")
+        }
+    }
+
+    private fun send(
+        queue: SendQueue,
+        target: Pipeline,
+    ) {
+        try {
+            while (!Thread.currentThread().isInterrupted) {
+                val frame = queue.take()
+                FrameCodec.write(target.out, frame.header, frame.data)
+                queue.recycle(frame)
+            }
+        } catch (_: InterruptedException) {
+            // Sink dilepas.
+        } catch (e: IOException) {
+            Log.i(TAG, "Sink terputus: ${e.message}")
+            synchronized(lock) { if (pipeline === target) detachLocked() }
+        }
+    }
+
+    private fun detachLocked() {
+        val old = pipeline ?: return
+        pipeline = null
+        virtualDisplay?.surface = null
+        // Menutup stream membebaskan thread pengirim yang tertahan di write().
+        runCatching { old.out.close() }
+        old.sender.interrupt()
+        old.cropper.release()
+        old.encoder.release()
+        old.onClosed()
+    }
+
+    private fun startCapture(
+        resultCode: Int,
+        data: Intent,
+    ) {
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        val active = manager.getMediaProjection(resultCode, data)
+        if (active == null) {
+            stopSelf()
+            return
+        }
+        readDisplaySize()
+        active.registerCallback(
+            object : MediaProjection.Callback() {
+                override fun onStop() {
+                    Log.i(TAG, "Screen projection dihentikan sistem")
+                    stopSelf()
+                }
+
+                override fun onCapturedContentResize(
+                    newWidth: Int,
+                    newHeight: Int,
+                ) = resize(newWidth, newHeight)
+            },
+            Handler(Looper.getMainLooper()),
+        )
+        projection = active
+        virtualDisplay =
+            active.createVirtualDisplay(
+                "foldcam",
+                width,
+                height,
+                densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                null,
+                null,
+                null,
+            )
+        current = this
+        running.value = true
+        startVideoServer()
+    }
+
+    private fun startVideoServer() {
+        val socket =
+            try {
+                ServerSocket(Endpoints.VIDEO_TCP_PORT)
+            } catch (e: IOException) {
+                Log.e(TAG, "Port video tidak bisa dibuka", e)
+                return
+            }
+        tcpSocket = socket
+        tcpServer =
+            LinkServer({ acceptTcp(socket) }, BuildConfig.SPIKE_TOKEN) { serveVideo(VideoProfile.WIFI, it) }
+                .also { it.start() }
+    }
+
+    private fun acceptTcp(server: ServerSocket): Connection {
+        val client = server.accept()
+        client.tcpNoDelay = true
+        client.sendBufferSize = SEND_BUFFER
+        // Hanya membatasi pembacaan hello; setelah itu server video tidak membaca lagi.
+        client.soTimeout = HELLO_TIMEOUT_MS
+        return Connection(client.getInputStream(), client.getOutputStream()) { client.close() }
+    }
+
+    private fun serveVideo(
+        profile: VideoProfile,
+        connection: Connection,
+    ) {
+        val closed = CountDownLatch(1)
+        attachSink(profile, BufferedOutputStream(connection.output, SEND_BUFFER)) { closed.countDown() }
+        closed.await()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readDisplaySize() {
+        val metrics = DisplayMetrics()
+        getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(metrics)
+        width = metrics.widthPixels
+        height = metrics.heightPixels
+        densityDpi = metrics.densityDpi
+    }
+
+    private fun resize(
+        newWidth: Int,
+        newHeight: Int,
+    ) {
+        synchronized(lock) {
+            if (newWidth == width && newHeight == height) return
+            Log.i(TAG, "Layar berubah ${width}x$height -> ${newWidth}x$newHeight")
+            width = newWidth
+            height = newHeight
+            virtualDisplay?.resize(width, height, densityDpi)
+            pipeline?.cropper?.resize(width, height)
+        }
+    }
+
+    override fun onDestroy() {
+        current = null
+        running.value = false
+        tcpServer?.stop()
+        runCatching { tcpSocket?.close() }
+        synchronized(lock) {
+            detachLocked()
+            virtualDisplay?.release()
+            virtualDisplay = null
+        }
+        projection?.stop()
+        projection = null
+        super.onDestroy()
+    }
+
+    private fun notification(): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Sesi FoldCam", NotificationManager.IMPORTANCE_LOW),
+        )
+        val stop =
+            PendingIntent.getService(
+                this,
+                0,
+                Intent(this, ScreenCaptureService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        return Notification
+            .Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentTitle("FoldCam sedang membagikan layar")
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .build()
+    }
+
+    companion object {
+        private const val TAG = "FoldCamSpike"
+        private const val CHANNEL = "session"
+        private const val NOTIFICATION_ID = 1
+        private const val SEND_BUFFER = 65_536
+        private const val HELLO_TIMEOUT_MS = 5_000
+        private const val ACTION_START = "dev.foldcam.remote.START"
+        private const val ACTION_STOP = "dev.foldcam.remote.STOP"
+        private const val EXTRA_RESULT = "result"
+        private const val EXTRA_DATA = "data"
+
+        @Volatile
+        var current: ScreenCaptureService? = null
+            private set
+
+        val running = mutableStateOf(false)
+
+        fun start(
+            context: Context,
+            resultCode: Int,
+            data: Intent,
+        ) {
+            context.startForegroundService(
+                Intent(context, ScreenCaptureService::class.java)
+                    .setAction(ACTION_START)
+                    .putExtra(EXTRA_RESULT, resultCode)
+                    .putExtra(EXTRA_DATA, data),
+            )
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, ScreenCaptureService::class.java))
+        }
+    }
+}

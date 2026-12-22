@@ -1,13 +1,148 @@
 package dev.foldcam.remote.wear.spike
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.Text
+import dev.foldcam.remote.protocol.FrameCodec
+import dev.foldcam.remote.protocol.VideoProfile
+import dev.foldcam.remote.wear.BuildConfig
+import kotlinx.coroutines.delay
+import java.io.IOException
+import kotlin.concurrent.thread
 
 class ViewfinderActivity : ComponentActivity() {
+    private var error by mutableStateOf<String?>(null)
+    private var stats by mutableStateOf("Menyambung…")
+    private var surface: Surface? = null
+    private var stream: Thread? = null
+
+    @Volatile
+    private var connection: Connection? = null
+
+    private var meter = FpsMeter()
+
+    private val host: String
+        get() {
+            val preferences = getSharedPreferences("spike", MODE_PRIVATE)
+            intent.getStringExtra("host")?.let { preferences.edit().putString("host", it).apply() }
+            return preferences.getString("host", "").orEmpty()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { Text("FoldCam spike") }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setContent {
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(1000)
+                    val now = SystemClock.elapsedRealtime()
+                    stats = "${meter.currentFps(now)} fps · rata ${"%.1f".format(meter.averageFps(now))}"
+                    if (stream?.isAlive == true) Log.i("FoldCamSpike", stats)
+                }
+            }
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                AndroidView(factory = { viewfinder() }, modifier = Modifier.fillMaxSize())
+                Text(stats, Modifier.align(Alignment.TopCenter).padding(top = 20.dp).background(Color(0x80000000)))
+                error?.let { message ->
+                    Column(
+                        Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(message)
+                        Button(onClick = ::start) { Text("Coba lagi") }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun viewfinder() =
+        SurfaceView(this).apply {
+            holder.addCallback(
+                object : SurfaceHolder.Callback {
+                    override fun surfaceCreated(holder: SurfaceHolder) {
+                        surface = holder.surface
+                        start()
+                    }
+
+                    override fun surfaceChanged(
+                        holder: SurfaceHolder,
+                        format: Int,
+                        width: Int,
+                        height: Int,
+                    ) = Unit
+
+                    override fun surfaceDestroyed(holder: SurfaceHolder) {
+                        surface = null
+                        stopStream()
+                    }
+                },
+            )
+        }
+
+    private fun start() {
+        val target = surface ?: return
+        stopStream()
+        error = null
+        meter = FpsMeter()
+        stream = thread(name = "foldcam-receive") { receive(target, VideoProfile.WIFI) }
+    }
+
+    private fun stopStream() {
+        stream?.interrupt()
+        connection?.close()
+        stream?.join(2_000)
+        stream = null
+    }
+
+    private fun receive(
+        target: Surface,
+        profile: VideoProfile,
+    ) {
+        var decoder: AvcDecoder? = null
+        try {
+            val active = connectWifi(this, host, BuildConfig.SPIKE_TOKEN)
+            connection = active
+            val counter = meter
+            val next = AvcDecoder(target, profile.side) { counter.onFrame(SystemClock.elapsedRealtime()) }
+            decoder = next
+            val buffer = ByteArray(FrameCodec.MAX_PAYLOAD)
+            val input = active.input.buffered(65_536)
+            while (!Thread.currentThread().isInterrupted) {
+                val header = FrameCodec.read(input, buffer) ?: throw IOException("HP menutup sambungan")
+                next.decode(buffer, header.payloadLength, header.captureTimestampUs)
+            }
+        } catch (_: InterruptedException) {
+            // Activity berhenti.
+        } catch (e: Exception) {
+            Log.w("FoldCamSpike", "Stream berhenti", e)
+            if (!Thread.currentThread().isInterrupted) error = e.message ?: "Sambungan gagal"
+        } finally {
+            decoder?.release()
+            connection?.close()
+            connection = null
+        }
     }
 }
