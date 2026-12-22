@@ -266,7 +266,8 @@ private fun Notice(
     message: String,
     color: Color?,
 ) {
-    Box(Modifier.fillMaxSize().padding(top = 62.dp), contentAlignment = Alignment.TopCenter) {
+    // Tepat di bawah pill status: dua baris pun tidak menutup chip zoom.
+    Box(Modifier.fillMaxSize().padding(top = 42.dp), contentAlignment = Alignment.TopCenter) {
         Pill(message, color)
     }
 }
