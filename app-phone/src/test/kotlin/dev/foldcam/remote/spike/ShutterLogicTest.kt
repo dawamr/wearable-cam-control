@@ -17,6 +17,11 @@ class ShutterLogicTest {
     }
 
     @Test
+    fun theFlymeCameraCountsAsForeground() {
+        assertTrue(isCameraForeground("com.flyme.bxcamera"))
+    }
+
+    @Test
     fun recognisesShutterNodes() {
         assertTrue(isShutterNode("com.oplus.camera:id/shutter_button", null, null))
         assertTrue(isShutterNode(null, null, "Shutter"))

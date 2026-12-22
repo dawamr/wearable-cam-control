@@ -3,7 +3,7 @@ package dev.foldcam.remote.spike
 import dev.foldcam.remote.protocol.ControlMessage
 
 /** Harus sama dengan android:packageNames di res/xml/shutter_service.xml. */
-val CAMERA_PACKAGES = setOf("com.oplus.camera", "com.oppo.camera")
+val CAMERA_PACKAGES = setOf("com.oplus.camera", "com.oppo.camera", "com.flyme.bxcamera")
 
 private val SHUTTER_IDS = setOf("shutter_button", "shutter")
 private val SHUTTER_LABELS = setOf("shutter", "capture", "take photo", "ambil foto", "jepret", "rana")

@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/shutter_service_description"
     android:notificationTimeout="100"
-    android:packageNames="com.oplus.camera,com.oppo.camera" />
+    android:packageNames="com.oplus.camera,com.oppo.camera,com.flyme.bxcamera" />
