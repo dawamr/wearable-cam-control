@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Wiring stages 1 and 2 are in: the v0.1 UI runs on the real preview and shutter, with code pairing (one watch, up to two phones), heartbeat, automatic reconnect and Wi-Fi/Bluetooth switching. The M0 spike code is gone. Stage 2 has unit tests only; its acceptance list ("Selesai bila" in `docs/superpowers/specs/2026-12-22-wiring-stage2-design.md`) has not been run on devices. Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads. Next: timer and video, then mode, zoom and calibration; their controls are hidden on the real data source until then.
+Wiring stages 1 and 2 are in: the v0.1 UI runs on the real preview and shutter, with code pairing (one watch, up to two phones), heartbeat, automatic reconnect and Wi-Fi/Bluetooth switching. The M0 spike code is gone. Stage 2 device acceptance is only partly run (pairing, Wi-Fi preview and shutter passed on Meizu + Watch7, before the review fixes); `docs/stage2-results.md` lists what is left. Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads. Next: timer and video, then mode, zoom and calibration; their controls are hidden on the real data source until then.
 
 ```bash
 ./scripts/gw assembleDebug                                           # both debug APKs
