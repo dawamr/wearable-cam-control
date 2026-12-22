@@ -6,10 +6,10 @@
 |---|---|
 | Instal bersih → foto pertama tanpa adb selain instal | Lulus: lima izin dijalankan dari layar onboarding, foto pertama terambil dari jam |
 | 10/10 foto lewat Wi-Fi | Lulus: 10 ketukan, 10 berkas di galeri |
-| 10/10 foto lewat Bluetooth | Belum diuji |
+| 10/10 foto lewat Bluetooth | Pemilik melaporkan 10 jepretan; di galeri hanya ditemukan 4 berkas sejak 20:00, jadi belum terbukti 10/10 |
 | ≥20 fps Wi-Fi selama 2 menit | Lulus: 26–31 fps (teks status di jam, 12 sampel) |
-| ≥10 fps Bluetooth selama 2 menit | Belum diuji |
-| Jam tanpa Wi-Fi jatuh ke Bluetooth | Belum diuji |
+| ≥10 fps Bluetooth selama 2 menit | Angka fps tidak dicatat |
+| Jam tanpa Wi-Fi jatuh ke Bluetooth | Lulus menurut pemilik |
 | Sesi 5 menit tanpa disentuh, layar tetap menyala | Lulus: layar menyala >9 menit (batas layar HP 2 menit) |
 | Latency dicatat | Belum diukur |
 
