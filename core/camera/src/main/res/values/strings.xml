@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FoldCam Remote</string>
+    <string name="shutter_service_description">Presses the shutter button in the camera app when the watch asks.</string>
+</resources>

@@ -23,10 +23,12 @@ import android.util.Log
 import android.view.Display
 import androidx.compose.runtime.mutableStateOf
 import dev.foldcam.remote.BuildConfig
+import dev.foldcam.remote.camera.CameraController
 import dev.foldcam.remote.protocol.ControlCodec
 import dev.foldcam.remote.protocol.Endpoints
 import dev.foldcam.remote.protocol.FrameCodec
 import dev.foldcam.remote.protocol.VideoProfile
+import kotlinx.coroutines.runBlocking
 import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.IOException
@@ -280,13 +282,7 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private fun pressShutter(): String? {
-        val service = ShutterService.current ?: return "accessibility_off"
-        val results = LinkedBlockingQueue<List<String?>>()
-        service.press { results.offer(listOf(it)) }
-        val result = results.poll(PRESS_TIMEOUT_MS, TimeUnit.MILLISECONDS) ?: return "timeout"
-        return result.first()
-    }
+    private fun pressShutter(): String? = runBlocking { CameraController.pressShutter() }
 
     @Suppress("DEPRECATION")
     private fun readDisplaySize() {
@@ -355,7 +351,6 @@ class ScreenCaptureService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val SEND_BUFFER = 65_536
         private const val HELLO_TIMEOUT_MS = 5_000
-        private const val PRESS_TIMEOUT_MS = 3_000L
         private const val ACTION_START = "dev.foldcam.remote.START"
         private const val ACTION_STOP = "dev.foldcam.remote.STOP"
         private const val EXTRA_RESULT = "result"

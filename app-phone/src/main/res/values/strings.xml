@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FoldCam</string>
-    <string name="shutter_service_description">Presses the shutter button in the camera app when the watch asks.</string>
     <string name="step_counter">Step %1$d of %2$d</string>
     <string name="local_only">FoldCam sends nothing to the internet. Everything stays between your phone and watch.</string>
     <string name="granted">Granted</string>
