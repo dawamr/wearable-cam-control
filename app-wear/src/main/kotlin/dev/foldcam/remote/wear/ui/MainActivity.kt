@@ -1,6 +1,8 @@
 package dev.foldcam.remote.wear.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -86,9 +88,8 @@ class WatchViewModel : ViewModel() {
     private fun real(context: Context): RealWatchSource {
         val connectors = AndroidConnectors(context)
         val registry = DataStorePhoneRegistry(context)
-        // Nama yang tampil di layar pairing HP.
-        val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
-        val selector = PhoneSelector(connectors, registry, name, connectors::pairingCandidates)
+        // Dibuat saat pertama dipakai: nama Bluetooth baru terbaca sesudah izin diberikan.
+        val selector by lazy { PhoneSelector(connectors, registry, watchName(context), connectors::pairingCandidates) }
         val open = { lookForPairing: Boolean ->
             try {
                 selector.open(lookForPairing).toWatch(registry)
@@ -117,6 +118,15 @@ class WatchViewModel : ViewModel() {
         (source as? RealWatchSource)?.close()
     }
 }
+
+/** Nama yang tampil di HP: nama Bluetooth jam, sama dengan yang dikenal pengguna. */
+@SuppressLint("MissingPermission")
+private fun watchName(context: Context): String =
+    runCatching {
+        context.getSystemService(BluetoothManager::class.java).adapter.name
+    }.getOrNull()
+        ?: Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+        ?: Build.MODEL
 
 private fun WatchUiState.summary() =
     when (this) {
