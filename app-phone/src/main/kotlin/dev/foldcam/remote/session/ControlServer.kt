@@ -79,7 +79,7 @@ class ControlServer(
         when (message) {
             is ControlMessage.Shutter -> {
                 val failure = ledger.runOnce(message.id, press)
-                if (failure == null) ControlMessage.ShotOk(message.id) else ControlMessage.ShotFailed(message.id, failure)
+                if (failure == null) ControlMessage.CommandOk(message.id) else ControlMessage.CommandFailed(message.id, failure)
             }
             is ControlMessage.Ping -> ControlMessage.Pong(message.sentAtMs)
             else -> null

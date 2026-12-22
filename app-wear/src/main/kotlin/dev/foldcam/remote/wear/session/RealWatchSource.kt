@@ -192,8 +192,8 @@ class RealWatchSource(
                 source.host = message.host
                 apply(WatchAction.Stats(phoneBattery = message.batteryPercent))
             }
-            is ControlMessage.ShotOk -> shots.result(message.id, null)
-            is ControlMessage.ShotFailed -> shots.result(message.id, message.reason.toFailReason())
+            is ControlMessage.CommandOk -> shots.result(message.id, null)
+            is ControlMessage.CommandFailed -> shots.result(message.id, message.reason.toFailReason())
             ControlMessage.Bye -> ended(source, LinkProblem.SESSION_ENDED)
             else -> Unit
         }

@@ -21,7 +21,7 @@ class ControlClientTest {
 
     @Test
     fun sendsSignedLinesAndReadsUntilTheStreamEnds() {
-        val incoming = phone.sign(ControlMessage.Status(5)) + "\n" + phone.sign(ControlMessage.ShotOk("a")) + "\n"
+        val incoming = phone.sign(ControlMessage.Status(5)) + "\n" + phone.sign(ControlMessage.CommandOk("a")) + "\n"
         val output = ByteArrayOutputStream()
         val client = client(incoming, output)
         val received = mutableListOf<ControlMessage>()
@@ -30,7 +30,7 @@ class ControlClientTest {
         client.readLoop(received::add)
 
         assertEquals(ControlMessage.Shutter("a"), LineSigner(key, Side.PHONE).verify(output.toString().trim()))
-        assertEquals(listOf(ControlMessage.Status(5), ControlMessage.ShotOk("a")), received)
+        assertEquals(listOf(ControlMessage.Status(5), ControlMessage.CommandOk("a")), received)
     }
 
     @Test

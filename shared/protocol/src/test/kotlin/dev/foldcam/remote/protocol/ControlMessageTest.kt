@@ -15,6 +15,11 @@ class ControlMessageTest {
     }
 
     @Test
+    fun protocolVersionIsFour() {
+        assertEquals(4, PROTOCOL_VERSION)
+    }
+
+    @Test
     fun everyMessageSurvivesARoundTrip() {
         val messages =
             listOf(
@@ -29,8 +34,20 @@ class ControlMessageTest {
                 ControlMessage.PairDone,
                 ControlMessage.Status(80, "192.168.1.2"),
                 ControlMessage.Shutter("a1"),
-                ControlMessage.ShotOk("a1"),
-                ControlMessage.ShotFailed("a1", "camera_not_foreground"),
+                ControlMessage.Record("a", true),
+                ControlMessage.SetMode("b", CameraMode.PORTRAIT),
+                ControlMessage.SetLens("c", "0.5"),
+                ControlMessage.CommandOk("a"),
+                ControlMessage.CommandFailed("a", FailureReason.WRONG_MODE),
+                ControlMessage.Camera(open = false),
+                ControlMessage.Camera(
+                    open = true,
+                    mode = CameraMode.VIDEO,
+                    modes = listOf(CameraMode.PHOTO, CameraMode.VIDEO, CameraMode.PORTRAIT),
+                    lenses = listOf("0.5", "1", "2"),
+                    lens = "1",
+                    recordingSeconds = 6,
+                ),
                 ControlMessage.Ping(10L),
                 ControlMessage.Pong(10L),
             )

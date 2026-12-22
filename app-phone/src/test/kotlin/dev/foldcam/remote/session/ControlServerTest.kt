@@ -74,7 +74,7 @@ class ControlServerTest {
         val replies = exchange(ControlMessage.Shutter("a"), ControlMessage.Shutter("a"))
 
         assertEquals(1, presses)
-        assertEquals(listOf(ControlMessage.ShotOk("a"), ControlMessage.ShotOk("a")), replies.drop(2))
+        assertEquals(listOf(ControlMessage.CommandOk("a"), ControlMessage.CommandOk("a")), replies.drop(2))
     }
 
     @Test(timeout = 5_000)
@@ -129,7 +129,7 @@ class ControlServerTest {
 
         watchEnd.say(ControlMessage.Shutter("a"))
 
-        watchEnd.hearUntil { it is ControlMessage.ShotOk }
+        watchEnd.hearUntil { it is ControlMessage.CommandOk }
         assertEquals(0, deaths.get())
         watchEnd.close()
         serving.join(2_000)

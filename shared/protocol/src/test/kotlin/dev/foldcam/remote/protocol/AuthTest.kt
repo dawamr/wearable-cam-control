@@ -30,7 +30,7 @@ class AuthTest {
     @Test
     fun signedLineRoundTrips() {
         assertEquals(ControlMessage.Shutter("a"), phone.verify(watch.sign(ControlMessage.Shutter("a"))))
-        assertEquals(ControlMessage.ShotOk("a"), watch.verify(phone.sign(ControlMessage.ShotOk("a"))))
+        assertEquals(ControlMessage.CommandOk("a"), watch.verify(phone.sign(ControlMessage.CommandOk("a"))))
     }
 
     @Test

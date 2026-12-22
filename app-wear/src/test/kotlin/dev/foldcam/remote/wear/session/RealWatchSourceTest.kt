@@ -133,12 +133,12 @@ class RealWatchSourceTest {
             source.shoot()
             assertEquals(listOf(ControlMessage.Shutter("id0")), links.single().commands)
 
-            links.single().events.message(ControlMessage.ShotOk("id0"))
+            links.single().events.message(ControlMessage.CommandOk("id0"))
             assertEquals(ShotFeedback.Taken(1), source.view.shot)
 
             advanceTimeBy(2_000)
             source.shoot()
-            links.single().events.message(ControlMessage.ShotFailed("id1", "camera_not_foreground"))
+            links.single().events.message(ControlMessage.CommandFailed("id1", "camera_not_foreground"))
             assertEquals(ShotFeedback.Failed(2, FailReason.CAMERA_NOT_FOREGROUND), source.view.shot)
         }
 
@@ -558,7 +558,7 @@ class RealWatchSourceTest {
             runCurrent()
             assertEquals(TransportKind.BLUETOOTH, source.view.transport)
 
-            links.first().events.message(ControlMessage.ShotOk("id0"))
+            links.first().events.message(ControlMessage.CommandOk("id0"))
             advanceTimeBy(200)
 
             assertEquals(TransportKind.WIFI, source.view.transport)
