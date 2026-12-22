@@ -43,7 +43,8 @@ class AvcDecoder(
 
     fun release() {
         running = false
-        output.join()
+        // Thread penerima biasanya sudah di-interrupt saat sampai di sini.
+        joinThroughInterrupt(output)
         runCatching { codec.stop() }
         codec.release()
     }
@@ -71,4 +72,11 @@ class AvcDecoder(
     private companion object {
         const val TIMEOUT_US = 10_000L
     }
+}
+
+/** Menunggu [worker] selesai tanpa melempar, lalu mengembalikan status interrupt pemanggil. */
+fun joinThroughInterrupt(worker: Thread) {
+    val interrupted = Thread.interrupted()
+    worker.join()
+    if (interrupted) Thread.currentThread().interrupt()
 }

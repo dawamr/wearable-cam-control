@@ -32,3 +32,10 @@ Status: uji perangkat berjalan (22 Desember 2026).
   - Dugaan: koeksistensi Bluetooth dan Wi-Fi di 2,4 GHz (kedua perangkat di 2412 MHz). Belum diuji di 5 GHz.
 - Preview Bluetooth: beberapa detik seret di awal (antrean kirim HP tertahan), sesudahnya stabil di sekitar 15 fps. Wi-Fi tidak dimatikan saat uji.
 - Layar HP mati sekitar 2 menit setelah kamera dibuka tanpa disentuh (batas layar 30 detik; tombol power tidak bisa disingkirkan sebagai sebab). Preview langsung berhenti, lalu sistem menghentikan screen projection. Aplikasi perlu menjaga layar menyala selama sesi.
+
+## Meizu 20 Infinity (Android 14, Flyme 11.2.1.0A)
+
+- Jaringan lain, kamera bawaan `com.flyme.bxcamera`, jam yang sama.
+- Flyme membekukan proses FoldCam (`cgroup.freeze` = 1) saat kamera di depan, padahal foreground service berjalan: tidak ada frame terkirim, tap shutter tidak dijalankan.
+- Jam crash saat mengulang sambungan (`AvcDecoder.release` di thread yang sudah di-interrupt); sudah diperbaiki.
+
