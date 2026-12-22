@@ -36,4 +36,5 @@
     <string name="shot_unconfirmed">Photo may not have been taken</string>
     <string name="mode_other">Other</string>
     <string name="fail_not_changed">Camera didn\'t change</string>
+    <string name="phone_still_recording">Phone keeps recording</string>
 </resources>

@@ -63,7 +63,8 @@ private fun Viewfinder.ended(problem: LinkProblem) =
     WatchUiState.Disconnected(
         copy(countdown = null, shot = null),
         problem,
-        shotUnconfirmed = shot is ShotFeedback.Pending,
+        // Hanya foto yang hasilnya tidak bisa dilihat lagi; mode, zoom, dan rekaman dilaporkan HP sendiri.
+        shotUnconfirmed = (shot as? ShotFeedback.Pending)?.request == CameraRequest.Photo,
     )
 
 /** Timer dan mode terkunci selama hitung mundur dan merekam; zoom tetap bisa selagi merekam. */

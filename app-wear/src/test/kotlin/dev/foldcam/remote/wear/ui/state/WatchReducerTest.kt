@@ -286,4 +286,13 @@ class WatchReducerTest {
         assertEquals(true, ended.shotUnconfirmed)
         assertEquals(ended, ended.act(WatchAction.LinkLost))
     }
+
+    @Test
+    fun onlyAPendingPhotoIsReportedAsUnconfirmed() {
+        val recording = ready(video.copy(recordingSeconds = 3)).act(WatchAction.Shutter, WatchAction.LinkLost)
+        val zooming = ready().act(WatchAction.NextLens, WatchAction.LinkLost)
+
+        assertEquals(false, (recording as WatchUiState.Disconnected).shotUnconfirmed)
+        assertEquals(false, (zooming as WatchUiState.Disconnected).shotUnconfirmed)
+    }
 }

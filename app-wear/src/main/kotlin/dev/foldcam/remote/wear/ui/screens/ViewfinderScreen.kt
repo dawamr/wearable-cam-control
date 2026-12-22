@@ -66,6 +66,8 @@ fun ViewfinderScreen(
     view: Viewfinder,
     act: (WatchAction) -> Unit,
     onOpenScenes: () -> Unit,
+    /** Bingkai fokus hanya di data palsu: tap-to-focus belum ada. */
+    focusFeedback: Boolean,
 ) {
     Haptics(view)
     if (view.ambient) {
@@ -79,7 +81,8 @@ fun ViewfinderScreen(
             focusAt = null
         }
     }
-    Box(Modifier.fillMaxSize().then(viewfinderInput(act) { focusAt = it })) {
+    val onFocus: ((Offset) -> Unit)? = if (focusFeedback) ({ focusAt = it }) else null
+    Box(Modifier.fillMaxSize().then(viewfinderInput(act, onFocus))) {
         GridOverlay()
         focusAt?.let { FocusBracket(it, Modifier.fillMaxSize()) }
         TopStatus(view, onOpenScenes, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
@@ -90,7 +93,7 @@ fun ViewfinderScreen(
         } else {
             BottomControls(view, act)
         }
-        ShotOverlay(view.shot)
+        ShotOverlay(view.shot, view.cameraOpen)
     }
 }
 
@@ -98,7 +101,7 @@ fun ViewfinderScreen(
 @Composable
 private fun viewfinderInput(
     act: (WatchAction) -> Unit,
-    onFocus: (Offset) -> Unit,
+    onFocus: ((Offset) -> Unit)?,
 ): Modifier {
     val requester = remember { FocusRequester() }
     var turned by remember { mutableStateOf(0f) }
@@ -113,7 +116,7 @@ private fun viewfinderInput(
             true
         }.focusRequester(requester)
         .focusable()
-        .pointerInput(Unit) { detectTapGestures { onFocus(it) } }
+        .pointerInput(onFocus != null) { onFocus?.let { focus -> detectTapGestures { focus(it) } } }
         .pointerInput(Unit) {
             var dragged = 0f
             detectHorizontalDragGestures(
@@ -164,7 +167,7 @@ private fun BottomControls(
         }
     val mode =
         stringResource(
-            when (view.mode) {
+            when (view.shownMode) {
                 CaptureMode.PHOTO -> R.string.mode_photo
                 CaptureMode.VIDEO -> R.string.mode_video
                 CaptureMode.PORTRAIT -> R.string.mode_portrait
@@ -172,11 +175,13 @@ private fun BottomControls(
             },
         )
     val guard = rememberTapGuard(recording)
+    // Selagi mode diganti shutter menunggu HP membuktikannya.
+    val ready = view.cameraOpen && view.mode != CaptureMode.OTHER && view.shownMode == view.mode
     Box(Modifier.fillMaxSize()) {
         if (Feature.LENS in view.features) {
             LensChip(
-                view.lens,
-                !recording,
+                view.shownLens,
+                view.cameraOpen && view.lenses.size > 1,
                 { act(WatchAction.NextLens) },
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp),
             )
@@ -191,14 +196,15 @@ private fun BottomControls(
         }
         ShutterButton(
             recording,
-            view.mode == CaptureMode.VIDEO,
+            view.shownMode == CaptureMode.VIDEO,
+            ready,
             { guard { act(WatchAction.Shutter) } },
             Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
         )
         if (Feature.MODE in view.features) {
             SideButton(
                 mode,
-                !recording,
+                view.cameraOpen && !recording,
                 { act(WatchAction.NextMode) },
                 Modifier.align(Alignment.BottomCenter).offset(x = 64.dp).padding(bottom = 34.dp),
             )
@@ -221,7 +227,10 @@ private fun Countdown(
 }
 
 @Composable
-private fun ShotOverlay(shot: ShotFeedback?) {
+private fun ShotOverlay(
+    shot: ShotFeedback?,
+    cameraOpen: Boolean,
+) {
     val flash = remember { Animatable(0f) }
     LaunchedEffect(shot) {
         if (shot is ShotFeedback.Taken) {
@@ -230,6 +239,11 @@ private fun ShotOverlay(shot: ShotFeedback?) {
         }
     }
     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
+    // Kamera yang tertutup menjelaskan kegagalan apa pun, jadi hanya itu yang disebut.
+    if (!cameraOpen) {
+        Notice(stringResource(R.string.fail_camera), FoldColors.Amber)
+        return
+    }
     val message =
         when (shot) {
             is ShotFeedback.Taken -> stringResource(R.string.shot_taken)
@@ -244,8 +258,16 @@ private fun ShotOverlay(shot: ShotFeedback?) {
                 )
             is ShotFeedback.Pending, null -> return
         }
+    Notice(message, if (shot is ShotFeedback.Taken) null else FoldColors.Amber)
+}
+
+@Composable
+private fun Notice(
+    message: String,
+    color: Color?,
+) {
     Box(Modifier.fillMaxSize().padding(top = 62.dp), contentAlignment = Alignment.TopCenter) {
-        Pill(message, if (shot is ShotFeedback.Taken) null else FoldColors.Amber)
+        Pill(message, color)
     }
 }
 
@@ -264,7 +286,13 @@ private fun Haptics(view: Viewfinder) {
             is ShotFeedback.Pending, null -> Unit
         }
     }
-    LaunchedEffect(view.mode, view.lens) { host.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+    LaunchedEffect(view.shownMode, view.shownLens) { host.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+    val recording = view.recordingSeconds != null
+    var wasRecording by remember { mutableStateOf(recording) }
+    LaunchedEffect(recording) {
+        if (recording != wasRecording) host.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        wasRecording = recording
+    }
 }
 
 @Composable

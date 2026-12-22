@@ -178,7 +178,7 @@ class MainActivity : ComponentActivity() {
                                 bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
                             }
                         }
-                        WatchScreen(state, act, ::finish, { picking = BuildConfig.DEBUG }) {
+                        WatchScreen(state, act, ::finish, { picking = BuildConfig.DEBUG }, focusFeedback = live == null) {
                             if (live == null) PreviewSlot() else LivePreview(live::setSurface)
                         }
                     }
@@ -209,6 +209,7 @@ private fun WatchScreen(
     act: (WatchAction) -> Unit,
     onExit: () -> Unit,
     onOpenScenes: () -> Unit,
+    focusFeedback: Boolean,
     preview: @Composable () -> Unit,
 ) {
     // Satu slot preview untuk kedua layar, supaya frame terakhir tetap ada saat sambungan putus.
@@ -216,9 +217,11 @@ private fun WatchScreen(
         Box(Modifier.fillMaxSize()) {
             if ((state as? WatchUiState.Ready)?.view?.ambient != true) preview()
             when (state) {
-                is WatchUiState.Ready -> ViewfinderScreen(state.view, act, onOpenScenes)
-                is WatchUiState.Disconnected ->
-                    DisconnectedScreen(state.problem, state.shotUnconfirmed, state.retrying) { act(WatchAction.Reconnect) }
+                is WatchUiState.Ready -> ViewfinderScreen(state.view, act, onOpenScenes, focusFeedback)
+                is WatchUiState.Disconnected -> {
+                    val recording = state.last.recordingSeconds != null
+                    DisconnectedScreen(state.problem, state.shotUnconfirmed, state.retrying, recording) { act(WatchAction.Reconnect) }
+                }
                 else -> Unit
             }
         }

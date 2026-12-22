@@ -36,4 +36,5 @@
     <string name="shot_unconfirmed">Foto belum tentu terambil</string>
     <string name="mode_other">Lain</string>
     <string name="fail_not_changed">Kamera tidak berubah</string>
+    <string name="phone_still_recording">HP terus merekam</string>
 </resources>

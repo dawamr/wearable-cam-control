@@ -65,6 +65,7 @@ fun Pill(
 fun ShutterButton(
     recording: Boolean,
     video: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -79,9 +80,10 @@ fun ShutterButton(
     Box(
         modifier
             .size(FoldDimens.Shutter)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .clip(CircleShape)
             .border(FoldDimens.ShutterRing, Color.White, CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
