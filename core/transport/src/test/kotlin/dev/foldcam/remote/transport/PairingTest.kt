@@ -1,5 +1,7 @@
 package dev.foldcam.remote.transport
 
+import dev.foldcam.remote.protocol.ControlCodec
+import dev.foldcam.remote.protocol.ControlMessage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -7,6 +9,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.concurrent.thread
 
@@ -75,5 +79,13 @@ class PairingTest {
 
         assertThrows(IOException::class.java) { client.confirm() }
         assertTrue(!server.isAlive)
+    }
+
+    @Test(timeout = 5_000)
+    fun aMalformedKeyIsAnIoFailureNotACrash() {
+        val offer = ControlCodec.encode(ControlMessage.PairOffer("123456", "bukan base64 !!", "HP")) + "\n"
+        val connection = Connection(ByteArrayInputStream(offer.toByteArray()), ByteArrayOutputStream()) {}
+
+        assertThrows(IOException::class.java) { PairingClient(connection, "w1", "Jam").request() }
     }
 }

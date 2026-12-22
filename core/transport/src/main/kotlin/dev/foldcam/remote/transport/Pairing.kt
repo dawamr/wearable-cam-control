@@ -59,7 +59,12 @@ class PairingClient(
     fun request(): PairingOffer {
         connection.send(ControlMessage.PairRequest(watchId, watchName))
         val offer = connection.expect<ControlMessage.PairOffer>()
-        key = Base64.getDecoder().decode(offer.key)
+        key =
+            try {
+                Base64.getDecoder().decode(offer.key)
+            } catch (e: IllegalArgumentException) {
+                throw IOException("Kunci pairing tidak sah", e)
+            }
         return PairingOffer(offer.code, offer.phoneName)
     }
 
