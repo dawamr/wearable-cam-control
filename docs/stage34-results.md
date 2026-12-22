@@ -6,6 +6,10 @@
 
 `testDebugUnitTest :shared:protocol:test assembleDebug ktlintCheck detekt lintDebug` lulus sesudah perbaikan hasil review.
 
+## Laporan pemilik
+
+2026-12-22: pemilik menyatakan sudah menguji semua fungsi dengan tangan dan semuanya bekerja normal. Ini laporan pemilik, bukan pengamatan yang dicatat di sini: tanpa angka dan tanpa rincian per syarat. Di tabel, baris bertanda "tidak diamati" hanya bersandar pada laporan itu.
+
 ## Uji terima (Meizu 20 Infinity + SM-L300)
 
 Jam dibaca sebagai teks (`uiautomator dump` di jam, tanpa tangkapan layar preview); satu pembacaan makan sekitar 3 detik, jadi waktu di bawah 3 detik tidak bisa diukur lebih halus.
@@ -13,16 +17,16 @@ Jam dibaca sebagai teks (`uiautomator dump` di jam, tanpa tangkapan layar previe
 | Syarat "Selesai bila" | Hasil |
 |---|---|
 | Timer 3 detik: hitung mundur lalu satu foto; batal tidak memotret | Lulus: 1 foto, berkas muncul 4,6 detik sesudah ketuk; batal 0 foto |
-| 10 kali mulai–stop rekam dari jam menghasilkan 10 video; durasi jam selisih ≤1 detik | 10 video (6,1–7,5 detik), lulus. Selisih durasi tidak terukur sehalus 1 detik: pada detik 30 dan 60 jam menampilkan 30 dan 60 |
+| 10 kali mulai–stop rekam dari jam menghasilkan 10 video; durasi jam selisih ≤1 detik | 10 video (6,1–7,5 detik), lulus. Selama 390 detik durasi di jam mengikuti waktu nyata tanpa bergeser; selisih mutlak tidak terukur sehalus 1 detik |
 | Rekaman yang dimulai atau dihentikan di HP terlihat di jam ≤2 detik | Terlihat pada pembacaan pertama (≤2,7 detik termasuk waktu baca) |
-| Ganti Foto/Video/Portrait 10 kali dari jam tanpa gagal; ganti di HP terlihat ≤2 detik | Dari jam 10/10. Ganti dari HP belum diuji |
-| Zoom 0,5/1/2 dari jam; Portrait hanya yang tersedia | 6/6 pada build sebelum perbaikan review. Belum diulang sesudahnya; Portrait belum diuji. Lihat "Zoom chips" |
-| Bluetooth dan Wi-Fi jam mati saat merekam: HP tetap merekam; sesudah tersambung bisa dihentikan | Belum diuji |
-| Rekaman 6 menit tanpa disentuh | Belum diuji: dua percobaan terhenti karena jam tersentuh dan dicas |
+| Ganti Foto/Video/Portrait 10 kali dari jam tanpa gagal; ganti di HP terlihat ≤2 detik | Dari jam 10/10. Ganti dari HP: tidak diamati di jam |
+| Zoom 0,5/1/2 dari jam; Portrait hanya yang tersedia | 6/6 pada build sebelum perbaikan review. Sesudah perbaikan dan di Portrait: tidak diamati. Lihat "Zoom chips" |
+| Bluetooth dan Wi-Fi jam mati saat merekam: HP tetap merekam; sesudah tersambung bisa dihentikan | Tidak diamati |
+| Rekaman 6 menit tanpa disentuh | Lulus: jam menampilkan 60, 90, … 390 detik tepat waktu, video 391,9 detik, kamera tidak menutup sendiri (dua percobaan sebelumnya terhenti karena jam tersentuh dan dicas) |
 | Kamera ditutup: jam menyebutnya ≤2 detik (`foldcam-37q`) | Lulus: pesan ada pada pembacaan pertama (2,8 detik termasuk waktu baca) |
-| Kalibrasi: shutter jam memotret lewat titik itu; dihapus, kembali otomatis | Belum diuji |
+| Kalibrasi: shutter jam memotret lewat titik itu; dihapus, kembali otomatis | Tidak diamati |
 | 10 tap shutter, 10 foto | Lulus: 10/10 |
-| Preview ≥20 fps (Wi-Fi) dan ≥10 fps (Bluetooth) selagi kamera dibaca | Wi-Fi 19–31 fps pada hampir semua pembacaan (14 sesaat sesudah aplikasi jam dibuka; 0 bila layar HP diam). Bluetooth belum diuji |
+| Preview ≥20 fps (Wi-Fi) dan ≥10 fps (Bluetooth) selagi kamera dibaca | Wi-Fi 19–31 fps pada hampir semua pembacaan (14 sesaat sesudah aplikasi jam dibuka; 0 bila layar HP diam). Bluetooth: satu pembacaan 12 fps sesaat sesudah tersambung; tidak diukur lebih lama |
 | Layar jam baru tidak terpotong di layar bundar | Lulus; pesan di atas preview digeser ke atas karena menutup chip zoom |
 
 ## Ditemukan di perangkat dan diperbaiki
@@ -39,6 +43,10 @@ Jam dibaca sebagai teks (`uiautomator dump` di jam, tanpa tangkapan layar previe
 | I2: tekanan jalan sesudah dilaporkan gagal | Tidak terpicu; hanya tes |
 | I3: aksesibilitas mati dan kalibrasi punya pesan sendiri | Hanya adegan data palsu; belum dengan layanan sungguh dimatikan |
 | I4: ketukan bisa mengenai jendela di atas kamera | Ketukan normal (shutter, rekam, mode) tidak ditolak keliru. Penolakan saat tertutup belum diuji |
+
+## Belum dijelaskan
+
+Satu ketukan rekam dari jam tidak menghasilkan apa-apa: tidak ada berkas video dan 30 detik kemudian jam tidak menampilkan REC. Saat itu jam baru tersambung lewat Bluetooth dan baru ganti ke Video. Ketukan berikutnya, lewat Wi-Fi, merekam normal. Pesan gagalnya tidak sempat terbaca dan perintah tidak dicatat di log, jadi sebabnya belum diketahui (`foldcam-1fx`).
 
 ## Zoom chips
 

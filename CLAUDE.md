@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Wiring stages 1 to 4 are in: the v0.1 UI runs on the real camera app, with code pairing (one watch, up to two phones), heartbeat, automatic reconnect, Wi-Fi/Bluetooth switching, photo with an optional 3 s timer, video start/stop, Photo/Video/Portrait, zoom presets and manual shutter calibration. The M0 spike code is gone. Stage 2 device acceptance is only partly written up (`docs/stage2-results.md`), and stages 3 and 4 are only partly accepted on devices (`docs/stage34-results.md`). Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads.
+Wiring stages 1 to 4 are in: the v0.1 UI runs on the real camera app, with code pairing (one watch, up to two phones), heartbeat, automatic reconnect, Wi-Fi/Bluetooth switching, photo with an optional 3 s timer, video start/stop, Photo/Video/Portrait, zoom presets and manual shutter calibration. The M0 spike code is gone. Stage 2 device acceptance is only partly written up (`docs/stage2-results.md`), and stages 3 and 4 are accepted on devices partly by measurement and partly on the owner's word only (`docs/stage34-results.md`). Plans are in `docs/superpowers/plans/`, specs in `docs/superpowers/specs/`, and progress is tracked in Beads.
 
 ```bash
 ./scripts/gw assembleDebug                                           # both debug APKs
