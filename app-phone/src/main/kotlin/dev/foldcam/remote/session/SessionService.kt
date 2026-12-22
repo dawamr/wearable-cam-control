@@ -14,6 +14,7 @@ import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.os.BatteryManager
 import android.os.IBinder
+import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -25,13 +26,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 import kotlin.concurrent.thread
 
 /** Memegang berbagi layar dan server selama sesi. */
+private const val TAG = "FoldCam"
+
 @AndroidEntryPoint
 class SessionService : Service() {
     @Inject
@@ -97,20 +102,18 @@ class SessionService : Service() {
                     ?.takeIf { it.id == id }
                     ?.key
             }
+        val dropSilent = {
+            Log.i(TAG, "jam diam 4,5 detik, preview diputus")
+            screen.drop()
+        }
         val server =
-            ControlServer(doors::wifiHost, ::batteryPercent, CommandLedger(), onDead = screen::drop) {
+            ControlServer(doors::wifiHost, ::batteryPercent, CommandLedger(), onDead = dropSilent) {
                 runBlocking { CameraController.pressShutter() }
             }
         doors.start(screen::serve, server::serve)
         links = doors
         control = server
-        // Jam dilupakan atau diganti: sambungan yang sedang jalan diputus.
-        scope.launch {
-            watches.watch.drop(1).collect {
-                server.drop()
-                screen.drop()
-            }
-        }
+        follow(server, screen)
         ContextCompat.registerReceiver(
             this,
             bluetooth,
@@ -128,6 +131,26 @@ class SessionService : Service() {
                     // Sesi selesai.
                 }
             }
+    }
+
+    private fun follow(
+        server: ControlServer,
+        screen: ScreenShare,
+    ) {
+        // Jejak untuk uji di perangkat.
+        scope.launch {
+            manager.state
+                .map { (it as? SessionState.Streaming)?.transport?.let { kind -> "preview $kind" } ?: it.toString() }
+                .distinctUntilChanged()
+                .collect { Log.i(TAG, it) }
+        }
+        // Jam dilupakan atau diganti: sambungan yang sedang jalan diputus.
+        scope.launch {
+            watches.watch.drop(1).collect {
+                server.drop()
+                screen.drop()
+            }
+        }
     }
 
     private fun batteryPercent(): Int =

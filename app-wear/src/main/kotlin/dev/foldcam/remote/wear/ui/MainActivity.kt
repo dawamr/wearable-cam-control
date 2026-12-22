@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -56,7 +57,13 @@ import dev.foldcam.remote.wear.ui.state.WatchSource
 import dev.foldcam.remote.wear.ui.state.WatchUiState
 import dev.foldcam.remote.wear.ui.state.watchScenes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.UUID
+
+private const val TAG = "FoldCam"
 
 class WatchViewModel : ViewModel() {
     private var source: WatchSource? = null
@@ -82,15 +89,43 @@ class WatchViewModel : ViewModel() {
         // Nama yang tampil di layar pairing HP.
         val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
         val selector = PhoneSelector(connectors, registry, name, connectors::pairingCandidates)
-        val open = { lookForPairing: Boolean -> selector.open(lookForPairing).toWatch(registry) }
-        val upgrade = { phone: PhoneId, host: String -> selector.upgrade(phone, host)?.let(::AndroidWatchLink) }
-        return RealWatchSource(viewModelScope, open, upgrade, Dispatchers.IO) { UUID.randomUUID().toString() }
+        val open = { lookForPairing: Boolean ->
+            try {
+                selector.open(lookForPairing).toWatch(registry)
+            } catch (e: IOException) {
+                Log.i(TAG, "gagal membuka: ${e.message}")
+                throw e
+            }
+        }
+        val upgrade = { phone: PhoneId, host: String ->
+            val link = selector.upgrade(phone, host)
+            Log.i(TAG, "uji Wi-Fi $host: ${if (link == null) "gagal" else "tersambung"}")
+            link?.let(::AndroidWatchLink)
+        }
+        val source = RealWatchSource(viewModelScope, open, upgrade, Dispatchers.IO) { UUID.randomUUID().toString() }
+        // Jejak perpindahan keadaan untuk uji di perangkat; kode pairing tidak ikut dicatat.
+        viewModelScope.launch {
+            source.state
+                .map { it.summary() }
+                .distinctUntilChanged()
+                .collect { Log.i(TAG, it) }
+        }
+        return source
     }
 
     override fun onCleared() {
         (source as? RealWatchSource)?.close()
     }
 }
+
+private fun WatchUiState.summary() =
+    when (this) {
+        is WatchUiState.Ready -> "preview ${view.transport}"
+        is WatchUiState.Connecting -> "menyambung"
+        is WatchUiState.Disconnected -> "terputus $problem, mencoba=$retrying"
+        is WatchUiState.Pairing -> "pairing, menunggu HP=$waiting"
+        WatchUiState.Unpaired -> "belum dipasangkan"
+    }
 
 class MainActivity : ComponentActivity() {
     private var real: RealWatchSource? = null
