@@ -1,10 +1,12 @@
 package dev.foldcam.remote.spike
 
 import android.Manifest
+import android.content.Intent
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,12 +33,14 @@ class SpikeActivity : ComponentActivity() {
             }
         }
 
-    private val notificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val permissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val wanted = mutableListOf(Manifest.permission.BLUETOOTH_CONNECT)
+        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+        permissions.launch(wanted.toTypedArray())
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -49,6 +53,9 @@ class SpikeActivity : ComponentActivity() {
                         Text(if (running) "Sesi berjalan" else "Sesi mati")
                         Text("Alamat HP: ${wifiAddress() ?: "Wi-Fi tidak tersambung"}")
                         Button(onClick = ::askForConsent, enabled = !running) { Text("Mulai sesi") }
+                        Button(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+                            Text("Buka setelan Accessibility")
+                        }
                         Button(onClick = { ScreenCaptureService.stop(this@SpikeActivity) }, enabled = running) {
                             Text("Akhiri sesi")
                         }

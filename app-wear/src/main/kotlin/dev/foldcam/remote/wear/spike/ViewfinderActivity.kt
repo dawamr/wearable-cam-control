@@ -1,14 +1,18 @@
 package dev.foldcam.remote.wear.spike
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +46,11 @@ class ViewfinderActivity : ComponentActivity() {
     private var connection: Connection? = null
 
     private var meter = FpsMeter()
+    private var shot by mutableStateOf("")
+    private val shutter by lazy { ShutterLink(this, ::showShot) }
+
+    private val bluetoothPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { shutter.connect() }
 
     private val host: String
         get() {
@@ -53,6 +62,11 @@ class ViewfinderActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 31) {
+            bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            shutter.connect()
+        }
         setContent {
             LaunchedEffect(Unit) {
                 while (true) {
@@ -65,6 +79,13 @@ class ViewfinderActivity : ComponentActivity() {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 AndroidView(factory = { viewfinder() }, modifier = Modifier.fillMaxSize())
                 Text(stats, Modifier.align(Alignment.TopCenter).padding(top = 20.dp).background(Color(0x80000000)))
+                Column(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(shot, Modifier.background(Color(0x80000000)))
+                    Button(onClick = { shutter.press() }) { Text("Foto") }
+                }
                 error?.let { message ->
                     Column(
                         Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(16.dp),
@@ -76,6 +97,27 @@ class ViewfinderActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun showShot(
+        message: String,
+        success: Boolean?,
+    ) {
+        runOnUiThread {
+            shot = message
+            val feedback =
+                when (success) {
+                    true -> HapticFeedbackConstants.CONFIRM
+                    false -> HapticFeedbackConstants.REJECT
+                    null -> return@runOnUiThread
+                }
+            window.decorView.performHapticFeedback(feedback)
+        }
+    }
+
+    override fun onDestroy() {
+        shutter.close()
+        super.onDestroy()
     }
 
     private fun viewfinder() =

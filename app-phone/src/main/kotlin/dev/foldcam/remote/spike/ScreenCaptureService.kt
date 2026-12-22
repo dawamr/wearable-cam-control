@@ -1,12 +1,15 @@
 package dev.foldcam.remote.spike
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -20,14 +23,19 @@ import android.util.Log
 import android.view.Display
 import androidx.compose.runtime.mutableStateOf
 import dev.foldcam.remote.BuildConfig
+import dev.foldcam.remote.protocol.ControlCodec
 import dev.foldcam.remote.protocol.Endpoints
 import dev.foldcam.remote.protocol.FrameCodec
 import dev.foldcam.remote.protocol.VideoProfile
 import java.io.BufferedOutputStream
+import java.io.Closeable
 import java.io.IOException
 import java.io.OutputStream
 import java.net.ServerSocket
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** Memegang MediaProjection selama sesi; satu sink video aktif pada satu waktu. */
@@ -50,6 +58,7 @@ class ScreenCaptureService : Service() {
     private var densityDpi = 0
     private var tcpSocket: ServerSocket? = null
     private var tcpServer: LinkServer? = null
+    private val bluetoothServers = mutableListOf<Closeable>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -172,6 +181,7 @@ class ScreenCaptureService : Service() {
         current = this
         running.value = true
         startVideoServer()
+        startControlServer()
     }
 
     private fun startVideoServer() {
@@ -206,6 +216,56 @@ class ScreenCaptureService : Service() {
         closed.await()
     }
 
+    /** RFCOMM butuh izin Bluetooth; tanpa itu preview tetap jalan, hanya kontrol yang mati. */
+    private fun listenBluetooth(
+        name: String,
+        uuid: UUID,
+        serve: (Connection) -> Unit,
+    ) {
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            Log.w(TAG, "Izin Bluetooth belum diberikan, $name tidak dibuka")
+            return
+        }
+        val adapter = getSystemService(BluetoothManager::class.java).adapter
+        val socket =
+            try {
+                adapter.listenUsingRfcommWithServiceRecord(name, uuid)
+            } catch (e: IOException) {
+                Log.e(TAG, "Bluetooth $name tidak bisa dibuka", e)
+                return
+            }
+        val accept = {
+            val client = socket.accept()
+            Connection(client.inputStream, client.outputStream) { client.close() }
+        }
+        val server = LinkServer(accept, BuildConfig.SPIKE_TOKEN, serve).also { it.start() }
+        bluetoothServers +=
+            Closeable {
+                server.stop()
+                socket.close()
+            }
+    }
+
+    private fun startControlServer() = listenBluetooth("FoldCam-control", Endpoints.CONTROL_UUID, ::serveControl)
+
+    private fun serveControl(connection: Connection) {
+        while (true) {
+            val line = ControlCodec.readLine(connection.input) ?: return
+            val message = ControlCodec.decode(line) ?: continue
+            val reply = controlReply(message, ::pressShutter) ?: continue
+            connection.output.write((ControlCodec.encode(reply) + "\n").toByteArray())
+            connection.output.flush()
+        }
+    }
+
+    private fun pressShutter(): String? {
+        val service = ShutterService.current ?: return "accessibility_off"
+        val results = LinkedBlockingQueue<List<String?>>()
+        service.press { results.offer(listOf(it)) }
+        val result = results.poll(PRESS_TIMEOUT_MS, TimeUnit.MILLISECONDS) ?: return "timeout"
+        return result.first()
+    }
+
     @Suppress("DEPRECATION")
     private fun readDisplaySize() {
         val metrics = DisplayMetrics()
@@ -234,6 +294,8 @@ class ScreenCaptureService : Service() {
         running.value = false
         tcpServer?.stop()
         runCatching { tcpSocket?.close() }
+        bluetoothServers.forEach { runCatching { it.close() } }
+        bluetoothServers.clear()
         synchronized(lock) {
             detachLocked()
             virtualDisplay?.release()
@@ -271,6 +333,7 @@ class ScreenCaptureService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val SEND_BUFFER = 65_536
         private const val HELLO_TIMEOUT_MS = 5_000
+        private const val PRESS_TIMEOUT_MS = 3_000L
         private const val ACTION_START = "dev.foldcam.remote.START"
         private const val ACTION_STOP = "dev.foldcam.remote.STOP"
         private const val EXTRA_RESULT = "result"

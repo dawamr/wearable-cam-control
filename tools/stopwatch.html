@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Stopwatch latency</title>
+<body style="margin:0;height:100vh;display:grid;place-items:center;background:#000;color:#fff">
+<div id="t" style="font:700 16vw ui-monospace,monospace"></div>
+<script>
+  const start = performance.now();
+  (function tick(now) {
+    const ms = Math.max(0, Math.floor((now || performance.now()) - start));
+    const pad = (value, size) => String(value).padStart(size, "0");
+    document.getElementById("t").textContent =
+      pad(Math.floor(ms / 60000), 2) + ":" + pad(Math.floor(ms / 1000) % 60, 2) + "." + pad(ms % 1000, 3);
+    requestAnimationFrame(tick);
+  })();
+</script>

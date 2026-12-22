@@ -1,10 +1,16 @@
 package dev.foldcam.remote.wear.spike
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.util.Log
 import dev.foldcam.remote.protocol.ControlCodec
 import dev.foldcam.remote.protocol.ControlMessage
@@ -15,6 +21,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
+import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 
 class Connection(
@@ -29,6 +36,34 @@ class Connection(
     fun send(message: ControlMessage) {
         output.write((ControlCodec.encode(message) + "\n").toByteArray())
         output.flush()
+    }
+}
+
+/** RFCOMM ke HP yang sudah dipasangkan. Memblokir; koneksi yang dikembalikan sudah mengirim hello. */
+@SuppressLint("MissingPermission")
+fun connectBluetooth(
+    context: Context,
+    uuid: UUID,
+    token: String,
+): Connection {
+    if (Build.VERSION.SDK_INT >= 31 &&
+        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+    ) {
+        throw IOException("Izin Bluetooth belum diberikan")
+    }
+    val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+    val phone =
+        adapter.bondedDevices.firstOrNull { it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.PHONE }
+            ?: throw IOException("HP belum dipasangkan lewat Bluetooth")
+    val socket = phone.createRfcommSocketToServiceRecord(uuid)
+    try {
+        socket.connect()
+        val connection = Connection(socket.inputStream, socket.outputStream) { socket.close() }
+        connection.send(ControlMessage.Hello(PROTOCOL_VERSION, token))
+        return connection
+    } catch (e: IOException) {
+        runCatching { socket.close() }
+        throw e
     }
 }
 
