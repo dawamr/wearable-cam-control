@@ -1,7 +1,6 @@
 package dev.foldcam.remote.ui
 
 import android.bluetooth.BluetoothAdapter
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,8 +9,6 @@ import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -38,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.foldcam.remote.BuildConfig
-import dev.foldcam.remote.R
 import dev.foldcam.remote.camera.CameraController
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.session.CalibrationStore
@@ -92,16 +88,6 @@ class PhoneViewModel : ViewModel() {
         source = FakePhoneSource(viewModelScope, state)
     }
 }
-
-/** Membuka aplikasi kamera bawaan; false (dengan pemberitahuan) bila tidak ada. */
-private fun Context.openCameraApp(): Boolean =
-    try {
-        startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.no_camera_app, Toast.LENGTH_LONG).show()
-        false
-    }
 
 @AndroidEntryPoint
 class MainActivity :
