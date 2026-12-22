@@ -14,5 +14,5 @@ class AccessibilityCameraPort : CameraPort {
 
     override fun tapLens(lens: String) = runBlocking { CameraController.pressLens(lens) }
 
-    override val calibrating = false
+    override val calibrating get() = CameraController.calibrating
 }

@@ -1,5 +1,6 @@
 package dev.foldcam.remote.session
 
+import dev.foldcam.remote.camera.ShutterPoint
 import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.transport.PairedWatch
 import dev.foldcam.remote.ui.state.Feature
@@ -32,6 +33,19 @@ private class MemoryWatchRegistry : WatchRegistry {
     }
 }
 
+private class MemoryCalibrationStore : CalibrationStore {
+    private val current = MutableStateFlow<ShutterPoint?>(null)
+    override val point: StateFlow<ShutterPoint?> = current
+
+    override fun save(point: ShutterPoint) {
+        current.value = point
+    }
+
+    override fun clear() {
+        current.value = null
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class RealPhoneSourceTest {
     private class Door(
@@ -50,6 +64,7 @@ class RealPhoneSourceTest {
     }
 
     private val manager = SessionManager()
+    private val calibration = MemoryCalibrationStore()
     private val registry = MemoryWatchRegistry()
     private val calls = mutableListOf<String>()
     private val effects =
@@ -69,6 +84,10 @@ class RealPhoneSourceTest {
             override fun startPairing() {
                 calls += "bluetooth"
             }
+
+            override fun calibrate() {
+                calls += "calibrate"
+            }
         }
     private val doors = mutableListOf<Door>()
     private var radio = true
@@ -79,6 +98,7 @@ class RealPhoneSourceTest {
             manager.state,
             foldable = false,
             registry = registry,
+            calibration = calibration,
             openDoor = { events -> if (radio) Door(events).also(doors::add) else null },
         ).also {
             it.effects = effects
@@ -138,7 +158,7 @@ class RealPhoneSourceTest {
     fun panelFollowsTheSessionManagerAndOnlyOffersBuiltFeatures() {
         registry.save(watch)
         granted()
-        assertEquals(setOf(Feature.PAIRING), source.state.value.features)
+        assertEquals(setOf(Feature.PAIRING, Feature.CALIBRATION), source.state.value.features)
 
         manager.captureStarted()
         assertEquals(SessionPhase.CONNECTING, source.state.value.session.phase)
@@ -255,5 +275,44 @@ class RealPhoneSourceTest {
         radio = true
         source.dispatch(PhoneAction.SearchAgain)
         assertEquals(1, doors.size)
+    }
+
+    private fun openCalibration() {
+        registry.save(watch)
+        granted()
+        source.dispatch(PhoneAction.OpenCalibration)
+    }
+
+    @Test
+    fun startingCalibrationAsksTheActivity() {
+        openCalibration()
+        assertEquals(PhoneScreen.Calibrate(calibrated = false), screen)
+
+        source.dispatch(PhoneAction.StartCalibration)
+
+        assertEquals(listOf("calibrate"), calls)
+        source.dispatch(PhoneAction.Back)
+        assertEquals(PhoneScreen.SessionPanel, screen)
+    }
+
+    @Test
+    fun aSavedPointShowsAsCalibrated() {
+        openCalibration()
+
+        calibration.save(ShutterPoint(0.5f, 0.9f, 1000, 2000))
+
+        assertEquals(PhoneScreen.Calibrate(calibrated = true), screen)
+    }
+
+    @Test
+    fun clearingEmptiesTheStore() {
+        calibration.save(ShutterPoint(0.5f, 0.9f, 1000, 2000))
+        openCalibration()
+        assertEquals(PhoneScreen.Calibrate(calibrated = true), screen)
+
+        source.dispatch(PhoneAction.ClearCalibration)
+
+        assertNull(calibration.point.value)
+        assertEquals(PhoneScreen.Calibrate(calibrated = false), screen)
     }
 }

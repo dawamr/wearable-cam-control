@@ -33,14 +33,18 @@ interface PhoneEffects {
 
     /** Layar pairing tampil tetapi kanalnya tidak bisa dibuka: minta Bluetooth dinyalakan. */
     fun startPairing()
+
+    /** Buka kamera lalu pasang lapisan kalibrasi di atasnya. */
+    fun calibrate()
 }
 
-/** Status sesi hanya datang dari [SessionManager], jam terpasang hanya dari [WatchRegistry]. */
+/** Status sesi hanya datang dari [SessionManager], jam dari [WatchRegistry], titik shutter dari [CalibrationStore]. */
 class RealPhoneSource(
     private val scope: CoroutineScope,
     session: StateFlow<SessionState>,
     foldable: Boolean,
     private val registry: WatchRegistry,
+    private val calibration: CalibrationStore,
     private val openDoor: (events: PairingEvents) -> PairingDoor?,
 ) : PhoneSource {
     /** Activity yang sedang hidup; dikosongkan saat ia dihancurkan. */
@@ -52,7 +56,7 @@ class RealPhoneSource(
                 PhoneScreen.Onboarding(Step.SCREEN_CAPTURE),
                 foldable,
                 session.value.toUi(),
-                features = setOf(Feature.PAIRING),
+                features = setOf(Feature.PAIRING, Feature.CALIBRATION),
                 pairedWatch = registry.watch.value?.name,
             ),
         )
@@ -67,6 +71,7 @@ class RealPhoneSource(
     init {
         scope.launch { session.collect { dispatch(PhoneAction.SessionChanged(it.toUi())) } }
         scope.launch { registry.watch.collect { dispatch(PhoneAction.PairedChanged(it?.name)) } }
+        scope.launch { calibration.point.collect { dispatch(PhoneAction.CalibrationChanged(it != null)) } }
         scope.launch {
             current.map { it.screen is PhoneScreen.Pairing }.distinctUntilChanged().collectLatest { pairing ->
                 while (pairing) {
@@ -91,6 +96,8 @@ class RealPhoneSource(
             PhoneAction.StartSession -> effects?.startSession()
             PhoneAction.EndSession -> effects?.endSession()
             PhoneAction.ForgetWatch -> registry.forget()
+            PhoneAction.StartCalibration -> effects?.calibrate()
+            PhoneAction.ClearCalibration -> calibration.clear()
             PhoneAction.Pair -> {
                 val before = current.value
                 apply(action)
@@ -103,6 +110,7 @@ class RealPhoneSource(
             }
             is PhoneAction.PermissionsRead, is PhoneAction.SessionChanged, is PhoneAction.PairedChanged,
             is PhoneAction.WatchFound, PhoneAction.WatchLost, PhoneAction.Tick,
+            is PhoneAction.CalibrationChanged, PhoneAction.OpenCalibration, PhoneAction.Back,
             -> apply(action)
             else -> Unit
         }

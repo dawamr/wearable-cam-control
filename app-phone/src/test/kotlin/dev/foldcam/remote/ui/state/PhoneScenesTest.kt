@@ -18,10 +18,7 @@ class PhoneScenesTest {
 
     @Test
     fun scenesForNonFoldableHaveNoPosture() {
-        val postures =
-            phoneScenes(foldable = false).values.mapNotNull {
-                (it.screen as? PhoneScreen.Calibrate)?.calibration?.posture ?: it.session.posture
-            }
+        val postures = phoneScenes(foldable = false).values.mapNotNull { it.session.posture }
         assertTrue(postures.isEmpty())
     }
 }

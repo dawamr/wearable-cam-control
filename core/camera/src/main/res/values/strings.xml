@@ -2,4 +2,9 @@
 <resources>
     <string name="app_name" translatable="false">FoldCam Remote</string>
     <string name="shutter_service_description">Presses the shutter button in the camera app when the watch asks.</string>
+    <string name="calibration_prompt">Tap the shutter button</string>
+    <string name="calibration_check">Is the marker on the shutter?</string>
+    <string name="calibration_save">Save</string>
+    <string name="calibration_retry">Retry</string>
+    <string name="calibration_cancel">Cancel</string>
 </resources>

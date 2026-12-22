@@ -39,6 +39,11 @@ class FakePhoneSource(
     }
 
     override fun dispatch(action: PhoneAction) {
+        // Tanpa kamera sungguhan, kalibrasi langsung dianggap selesai.
+        if (action == PhoneAction.StartCalibration || action == PhoneAction.ClearCalibration) {
+            dispatch(PhoneAction.CalibrationChanged(action == PhoneAction.StartCalibration))
+            return
+        }
         val before = current.value
         current.update { reduce(it, action) }
         val after = current.value

@@ -21,6 +21,19 @@ object CameraController {
     val available: Boolean
         get() = ShutterService.current != null
 
+    /** True hanya selagi lapisan kalibrasi terpasang; perintah jam ditolak selama itu. */
+    val calibrating: Boolean
+        get() = ShutterService.current?.calibrating == true
+
+    /**
+     * Memasang lapisan di atas kamera begitu kamera yang dikenal ada di depan. [onDone] dipanggil sekali di
+     * main thread: titik yang disimpan pengguna, atau null bila batal.
+     */
+    fun calibrate(onDone: (ShutterPoint?) -> Unit) {
+        val service = ShutterService.current
+        if (service == null) onDone(null) else service.calibrate(onDone)
+    }
+
     /** Keadaan kamera sekarang; `open = false` bila layanan mati atau tidak menjawab. */
     suspend fun read(): ControlMessage.Camera {
         val closed = ControlMessage.Camera(open = false)

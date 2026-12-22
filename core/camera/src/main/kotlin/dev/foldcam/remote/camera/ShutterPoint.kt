@@ -15,3 +15,15 @@ data class ShutterPoint(
             null
         }
 }
+
+/** Titik dari satu ketukan di layar; null bila di luar jendela kamera. */
+fun shutterPointAt(
+    rawX: Float,
+    rawY: Float,
+    window: Bounds,
+): ShutterPoint? {
+    if (window.width <= 0 || window.height <= 0) return null
+    val x = (rawX - window.left) / window.width
+    val y = (rawY - window.top) / window.height
+    return if (x in 0f..1f && y in 0f..1f) ShutterPoint(x, y, window.width, window.height) else null
+}

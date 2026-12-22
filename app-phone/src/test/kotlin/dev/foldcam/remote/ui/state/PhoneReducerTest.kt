@@ -41,19 +41,23 @@ class PhoneReducerTest {
     }
 
     @Test
-    fun markerStaysInsideZeroToOne() {
-        val state = session(SessionPhase.IDLE).act(PhoneAction.OpenCalibration, PhoneAction.MoveMarker("shutter", 1.4f, -0.2f))
-        val marker = (state.screen as PhoneScreen.Calibrate).calibration.markers.first { it.id == "shutter" }
-        assertEquals(1f, marker.x)
-        assertEquals(0f, marker.y)
+    fun openingCalibrationShowsItsStatus() {
+        val idle = session(SessionPhase.IDLE)
+        assertEquals(PhoneScreen.Calibrate(calibrated = false), idle.act(PhoneAction.OpenCalibration).screen)
+
+        val calibrated = idle.act(PhoneAction.CalibrationChanged(true), PhoneAction.OpenCalibration)
+        assertEquals(PhoneScreen.Calibrate(calibrated = true), calibrated.screen)
     }
 
     @Test
-    fun nonFoldableNeverHasPosture() {
-        val state = session(SessionPhase.STREAMING, foldable = false)
-        assertNull(state.session.posture)
-        val calibrating = state.act(PhoneAction.OpenCalibration, PhoneAction.SelectPosture(Posture.OPEN))
-        assertNull((calibrating.screen as PhoneScreen.Calibrate).calibration.posture)
+    fun calibrationChangesUpdateTheScreen() {
+        val open = session(SessionPhase.IDLE).act(PhoneAction.OpenCalibration)
+        val saved = open.act(PhoneAction.CalibrationChanged(true))
+        assertEquals(PhoneScreen.Calibrate(calibrated = true), saved.screen)
+        assertEquals(PhoneScreen.Calibrate(calibrated = false), saved.act(PhoneAction.CalibrationChanged(false)).screen)
+
+        val elsewhere = session(SessionPhase.IDLE).act(PhoneAction.CalibrationChanged(true))
+        assertEquals("tidak membuka layar sendiri", PhoneScreen.SessionPanel, elsewhere.screen)
     }
 
     @Test
@@ -65,49 +69,9 @@ class PhoneReducerTest {
     }
 
     @Test
-    fun savedMarkersComeBackPerPosture() {
-        fun PhoneUiState.shutterX() =
-            (screen as PhoneScreen.Calibrate)
-                .calibration.markers
-                .first { it.id == "shutter" }
-                .x
-        val saved =
-            session(SessionPhase.IDLE).act(
-                PhoneAction.OpenCalibration,
-                PhoneAction.MoveMarker("shutter", 0.2f, 0.2f),
-                PhoneAction.SaveCalibration,
-                PhoneAction.OpenCalibration,
-            )
-        assertEquals(0.2f, saved.shutterX())
-        assertEquals(0.5f, saved.act(PhoneAction.SelectPosture(Posture.OPEN)).shutterX())
-        assertEquals(0.2f, saved.act(PhoneAction.SelectPosture(Posture.OPEN), PhoneAction.SelectPosture(Posture.FLEX)).shutterX())
-    }
-
-    @Test
-    fun backDropsUnsavedMarkers() {
-        val state =
-            session(SessionPhase.IDLE).act(
-                PhoneAction.OpenCalibration,
-                PhoneAction.MoveMarker("shutter", 0.2f, 0.2f),
-                PhoneAction.Back,
-                PhoneAction.OpenCalibration,
-            )
-        assertEquals(
-            0.5f,
-            (state.screen as PhoneScreen.Calibrate)
-                .calibration.markers
-                .first()
-                .x,
-        )
-    }
-
-    @Test
-    fun backFromCalibrationReturnsToSameSession() {
+    fun backReturnsToTheSameSession() {
         val start = session(SessionPhase.STREAMING)
         assertEquals(start, start.act(PhoneAction.OpenCalibration, PhoneAction.Back))
-        // Simpan menambah profil, jadi yang dibandingkan layar dan sesinya.
-        val saved = start.act(PhoneAction.OpenCalibration, PhoneAction.SaveCalibration)
-        assertEquals(start.screen to start.session, saved.screen to saved.session)
     }
 
     private val allSteps = Step.entries.toSet()

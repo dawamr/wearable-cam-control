@@ -17,17 +17,6 @@ data class Session(
     val watchName: String,
 )
 
-data class Marker(
-    val id: String,
-    val x: Float,
-    val y: Float,
-)
-
-data class Calibration(
-    val markers: List<Marker>,
-    val posture: Posture?,
-)
-
 sealed interface PhoneScreen {
     data class Onboarding(
         val step: Step,
@@ -46,7 +35,7 @@ sealed interface PhoneScreen {
     data object SessionPanel : PhoneScreen
 
     data class Calibrate(
-        val calibration: Calibration,
+        val calibrated: Boolean,
     ) : PhoneScreen
 }
 
@@ -57,7 +46,8 @@ data class PhoneUiState(
     val screen: PhoneScreen,
     val foldable: Boolean,
     val session: Session = demoSession(SessionPhase.IDLE, foldable),
-    val savedMarkers: Map<Posture?, List<Marker>> = emptyMap(),
+    /** Titik shutter sudah dikalibrasi. */
+    val calibrated: Boolean = false,
     val features: Set<Feature> = Feature.entries.toSet(),
     /** Nama jam yang dipasangkan; null berarti belum ada. */
     val pairedWatch: String? = null,
@@ -103,17 +93,13 @@ sealed interface PhoneAction {
 
     data object OpenCalibration : PhoneAction
 
-    data class MoveMarker(
-        val id: String,
-        val x: Float,
-        val y: Float,
-    ) : PhoneAction
+    data object StartCalibration : PhoneAction
 
-    data class SelectPosture(
-        val posture: Posture,
-    ) : PhoneAction
+    data object ClearCalibration : PhoneAction
 
-    data object SaveCalibration : PhoneAction
+    data class CalibrationChanged(
+        val calibrated: Boolean,
+    ) : PhoneAction
 
     data object Back : PhoneAction
 }

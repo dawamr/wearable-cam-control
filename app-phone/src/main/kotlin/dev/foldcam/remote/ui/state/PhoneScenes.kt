@@ -25,7 +25,6 @@ fun phoneScenes(foldable: Boolean): Map<String, PhoneUiState> {
 
     fun session(phase: SessionPhase) =
         PhoneUiState(PhoneScreen.SessionPanel, foldable, demoSession(phase, foldable), pairedWatch = SAMPLE_WATCH)
-    val idle = demoSession(SessionPhase.IDLE, foldable)
     return linkedMapOf(
         "onboarding" to of(PhoneScreen.Onboarding(Step.SCREEN_CAPTURE)),
         "onboarding-background" to of(PhoneScreen.Onboarding(Step.BACKGROUND, Step.entries.toSet() - Step.BACKGROUND)),
@@ -36,6 +35,7 @@ fun phoneScenes(foldable: Boolean): Map<String, PhoneUiState> {
         "streaming" to session(SessionPhase.STREAMING),
         "recording" to session(SessionPhase.RECORDING),
         "reconnecting" to session(SessionPhase.RECONNECTING),
-        "calibration" to of(PhoneScreen.Calibrate(Calibration(defaultMarkers, idle.posture))),
+        "calibration" to of(PhoneScreen.Calibrate(calibrated = false)),
+        "calibration-done" to of(PhoneScreen.Calibrate(calibrated = true)),
     )
 }

@@ -2,6 +2,7 @@ package dev.foldcam.remote.ui
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -36,7 +38,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.foldcam.remote.BuildConfig
+import dev.foldcam.remote.camera.CameraController
 import dev.foldcam.remote.design.FoldColors
+import dev.foldcam.remote.session.CalibrationStore
 import dev.foldcam.remote.session.Permissions
 import dev.foldcam.remote.session.PhoneEffects
 import dev.foldcam.remote.session.RealPhoneSource
@@ -69,11 +73,12 @@ class PhoneViewModel : ViewModel() {
         foldable: Boolean,
         sessions: SessionManager,
         watches: WatchRegistry,
+        calibration: CalibrationStore,
         app: Context,
     ): PhoneSource =
         source ?: (
             phoneScenes(foldable)[scene]?.let { FakePhoneSource(viewModelScope, it) }
-                ?: RealPhoneSource(viewModelScope, sessions.state, foldable, watches, { events -> bluetoothPairing(app, events) })
+                ?: RealPhoneSource(viewModelScope, sessions.state, foldable, watches, calibration) { bluetoothPairing(app, it) }
         ).also { source = it }
 
     fun open(state: PhoneUiState) {
@@ -90,6 +95,9 @@ class MainActivity :
 
     @Inject
     lateinit var watches: WatchRegistry
+
+    @Inject
+    lateinit var calibrations: CalibrationStore
 
     private val permissions by lazy { Permissions(this, ::readPermissions) }
     private var real: RealPhoneSource? = null
@@ -140,6 +148,17 @@ class MainActivity :
 
     override fun endSession() = SessionService.stop(this)
 
+    override fun calibrate() {
+        try {
+            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+        } catch (_: ActivityNotFoundException) {
+            return
+        }
+        // Hasilnya datang sesudah Activity ini tertutup kamera, jadi yang menyimpan bukan Activity.
+        val store = calibrations
+        CameraController.calibrate { point -> point?.let(store::save) }
+    }
+
     override fun onResume() {
         super.onResume()
         readPermissions()
@@ -164,7 +183,7 @@ class MainActivity :
         val foldable = packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
         // Peluncur izin harus terdaftar sebelum Activity dimulai.
         permissions.hashCode()
-        real = model.source(scene, foldable, sessions, watches, applicationContext) as? RealPhoneSource
+        real = model.source(scene, foldable, sessions, watches, calibrations, applicationContext) as? RealPhoneSource
         real?.effects = this
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
@@ -179,7 +198,10 @@ class MainActivity :
             FoldCamTheme {
                 var picking by remember { mutableStateOf(false) }
                 var generation by remember { mutableStateOf(0) }
-                val source = remember(generation) { model.source(scene, foldable, sessions, watches, applicationContext) }
+                val source =
+                    remember(generation) {
+                        model.source(scene, foldable, sessions, watches, calibrations, applicationContext)
+                    }
                 val state by source.state.collectAsStateWithLifecycle()
                 Box(Modifier.fillMaxSize().background(FoldColors.Black)) {
                     if (picking) {
@@ -219,7 +241,7 @@ private fun PhoneContent(
                 { act(PhoneAction.ForgetWatch) }.takeIf { state.pairedWatch != null },
                 { act(PhoneAction.OpenCalibration) }.takeIf { Feature.CALIBRATION in state.features },
             )
-        is PhoneScreen.Calibrate -> CalibrationScreen(screen.calibration, act)
+        is PhoneScreen.Calibrate -> CalibrationScreen(screen.calibrated, act)
     }
 }
 

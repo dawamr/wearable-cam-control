@@ -4,17 +4,6 @@ const val SAMPLE_CODE = "482913"
 const val CODE_SECONDS = 120
 const val SAMPLE_WATCH = "Galaxy Watch7"
 
-val defaultMarkers =
-    listOf(
-        Marker("shutter", x = 0.50f, y = 0.88f),
-        Marker("photo", x = 0.50f, y = 0.74f),
-        Marker("video", x = 0.30f, y = 0.74f),
-        Marker("portrait", x = 0.70f, y = 0.74f),
-        Marker("0.6×", x = 0.35f, y = 0.62f),
-        Marker("1×", x = 0.50f, y = 0.62f),
-        Marker("3×", x = 0.65f, y = 0.62f),
-    )
-
 /** Satu-satunya tempat transisi layar HP; aksi yang tidak sah dikembalikan tanpa perubahan. */
 fun reduce(
     state: PhoneUiState,
@@ -25,6 +14,7 @@ fun reduce(
         is PhoneAction.PermissionsRead -> state.copy(screen = permissions(state, action.granted))
         is PhoneAction.PairedChanged -> paired(state, action.watchName)
         PhoneAction.ForgetWatch -> paired(state, null)
+        is PhoneAction.CalibrationChanged -> calibration(state, action.calibrated)
         else -> byScreen(state, action)
     }
 
@@ -40,6 +30,14 @@ private fun permissions(
         state.pairedWatch == null -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
         else -> PhoneScreen.SessionPanel
     }
+}
+
+private fun calibration(
+    state: PhoneUiState,
+    calibrated: Boolean,
+): PhoneUiState {
+    val screen = if (state.screen is PhoneScreen.Calibrate) PhoneScreen.Calibrate(calibrated) else state.screen
+    return state.copy(screen = screen, calibrated = calibrated)
 }
 
 /** Sesudah onboarding, ada tidaknya jam menentukan layar pairing atau panel sesi. */
@@ -67,7 +65,8 @@ private fun byScreen(
         is PhoneScreen.Pairing -> state.copy(screen = pairing(screen, action))
         // Sesi berjalan terus apa pun layar yang sedang terbuka.
         PhoneScreen.SessionPanel -> panel(state.session(action), action)
-        is PhoneScreen.Calibrate -> calibrate(state.session(action), screen, action)
+        is PhoneScreen.Calibrate ->
+            state.session(action).let { if (action == PhoneAction.Back) it.copy(screen = PhoneScreen.SessionPanel) else it }
     }
 
 private fun PhoneUiState.session(action: PhoneAction): PhoneUiState {
@@ -83,16 +82,11 @@ private fun PhoneUiState.session(action: PhoneAction): PhoneUiState {
     return copy(session = demoSession(next, foldable))
 }
 
-private fun PhoneUiState.markersFor(posture: Posture?) = savedMarkers[posture] ?: defaultMarkers
-
 private fun panel(
     state: PhoneUiState,
     action: PhoneAction,
-): PhoneUiState {
-    if (action != PhoneAction.OpenCalibration) return state
-    val posture = state.session.posture
-    return state.copy(screen = PhoneScreen.Calibrate(Calibration(state.markersFor(posture), posture)))
-}
+): PhoneUiState =
+    if (action == PhoneAction.OpenCalibration) state.copy(screen = PhoneScreen.Calibrate(state.calibrated)) else state
 
 private fun onboarding(
     screen: PhoneScreen.Onboarding,
@@ -124,31 +118,3 @@ private fun pairing(
             if (screen.secondsLeft > 0 && screen.watchName != null) screen.copy(waiting = true) else screen
         else -> screen
     }
-
-private fun calibrate(
-    state: PhoneUiState,
-    screen: PhoneScreen.Calibrate,
-    action: PhoneAction,
-): PhoneUiState {
-    val calibration = screen.calibration
-
-    fun draft(next: Calibration) = state.copy(screen = PhoneScreen.Calibrate(next))
-    return when (action) {
-        is PhoneAction.MoveMarker -> {
-            val markers =
-                calibration.markers.map {
-                    if (it.id == action.id) it.copy(x = action.x.coerceIn(0f, 1f), y = action.y.coerceIn(0f, 1f)) else it
-                }
-            draft(calibration.copy(markers = markers))
-        }
-        is PhoneAction.SelectPosture ->
-            if (state.foldable) draft(Calibration(state.markersFor(action.posture), action.posture)) else state
-        PhoneAction.SaveCalibration ->
-            state.copy(
-                screen = PhoneScreen.SessionPanel,
-                savedMarkers = state.savedMarkers + (calibration.posture to calibration.markers),
-            )
-        PhoneAction.Back -> state.copy(screen = PhoneScreen.SessionPanel)
-        else -> state
-    }
-}

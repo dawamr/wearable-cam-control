@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shutter_service_description">Menekan tombol shutter di aplikasi kamera saat diminta dari jam.</string>
+    <string name="calibration_prompt">Ketuk tombol shutter</string>
+    <string name="calibration_check">Penandanya tepat di shutter?</string>
+    <string name="calibration_save">Simpan</string>
+    <string name="calibration_retry">Ulangi</string>
+    <string name="calibration_cancel">Batal</string>
 </resources>

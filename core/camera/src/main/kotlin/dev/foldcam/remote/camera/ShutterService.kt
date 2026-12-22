@@ -32,6 +32,14 @@ class ShutterService : AccessibilityService() {
 
     private val overlay by lazy { KeepAwakeOverlay(this) }
 
+    private val calibration by lazy { CalibrationOverlay(this, main) }
+
+    internal val calibrating: Boolean get() = calibration.attached
+
+    internal fun calibrate(onDone: (ShutterPoint?) -> Unit) {
+        main.post { calibration.start(onDone) }
+    }
+
     override fun onServiceConnected() {
         current = this
         CameraController.onServiceConnected(this)
@@ -44,6 +52,7 @@ class ShutterService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         current = null
         overlay.set(false)
+        calibration.stop()
         return super.onUnbind(intent)
     }
 
