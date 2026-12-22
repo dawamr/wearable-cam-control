@@ -7,3 +7,19 @@ fun acceptsTap(
     revealedAtMs: Long,
     nowMs: Long,
 ): Boolean = nowMs - revealedAtMs >= SETTLE_MS
+
+/**
+ * Kapan tombol terakhir berganti rupa. Hanya kemunculan pertama di layar yang boleh tidak dijaga, jadi
+ * kembali ke rupa semula (rekam lalu stop) tetap dijaga. Panggil [next] sekali tiap berganti.
+ */
+class Reveals(
+    private val guardFirst: Boolean,
+) {
+    private var shown = false
+
+    fun next(nowMs: Long): Long {
+        val free = !shown && !guardFirst
+        shown = true
+        return if (free) 0L else nowMs
+    }
+}

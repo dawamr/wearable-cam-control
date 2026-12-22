@@ -13,7 +13,7 @@ fun rememberTapGuard(
     key: Any?,
     guardAppearance: Boolean = false,
 ): (action: () -> Unit) -> Unit {
-    val first = remember { key }
-    val revealedAt = remember(key) { if (key == first && !guardAppearance) 0L else SystemClock.elapsedRealtime() }
+    val reveals = remember { Reveals(guardAppearance) }
+    val revealedAt = remember(key) { reveals.next(SystemClock.elapsedRealtime()) }
     return { action -> if (acceptsTap(revealedAt, SystemClock.elapsedRealtime())) action() }
 }
