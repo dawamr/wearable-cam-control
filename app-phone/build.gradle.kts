@@ -1,5 +1,4 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,13 +8,6 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
-
-val linkToken: String =
-    Properties()
-        .apply {
-            val file = rootProject.file("local.properties")
-            if (file.exists()) file.inputStream().use(::load)
-        }.getProperty("foldcam.spikeToken", "")
 
 android {
     namespace = "dev.foldcam.remote"
@@ -32,7 +24,6 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.0.1"
-        buildConfigField("String", "LINK_TOKEN", "\"$linkToken\"")
     }
 
     buildFeatures {
