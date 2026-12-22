@@ -45,9 +45,15 @@ object CameraController {
     suspend fun pressShutter(): String? = press { service, done -> service.pressShutter(shutterPoint, done) }
 
     /** Satu tekanan menuju mode [target]; bisa berupa judul lain bila tujuannya tergeser keluar layar. */
-    suspend fun pressMode(target: CameraMode): String? = press { service, done -> service.pressMode(target, done) }
+    suspend fun pressMode(target: CameraMode): String? =
+        press { service, done ->
+            service.pressControl({ profile, controls, seen ->
+                nextModeTitle(controls, seen, readCamera(profile, seen).mode, target)
+            }, done)
+        }
 
-    suspend fun pressLens(lens: String): String? = press { service, done -> service.pressLens(lens, done) }
+    suspend fun pressLens(lens: String): String? =
+        press { service, done -> service.pressControl({ _, controls, seen -> lensChip(controls, seen, lens) }, done) }
 
     /** Menahan layar tetap menyala lewat overlay; berlaku juga bila layanan baru tersambung belakangan. */
     fun keepScreenOn(on: Boolean) {

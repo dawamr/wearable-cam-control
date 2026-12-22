@@ -92,7 +92,12 @@ class WatchReducerTest {
 
         assertEquals(4, asked.view.recordingSeconds)
         assertEquals("jam yang sudah jalan tidak diulang dari nol", 4, asked.answered().view.recordingSeconds)
-        assertNull(asked.answered().act(read(CameraMode.VIDEO)).view.recordingSeconds)
+        assertNull(
+            asked
+                .answered()
+                .act(read(CameraMode.VIDEO))
+                .view.recordingSeconds,
+        )
     }
 
     @Test

@@ -23,12 +23,17 @@ data class Heartbeat(
     val cameraMs: Long = 500,
 )
 
+/** Yang dilaporkan HP ke jam. */
+class PhoneReadings(
+    val host: () -> String?,
+    val battery: () -> Int,
+    val camera: () -> ControlMessage.Camera,
+)
+
 /** Sisi HP kanal kontrol, sama untuk TCP dan RFCOMM. */
 class ControlServer(
-    private val host: () -> String?,
-    private val battery: () -> Int,
+    private val phone: PhoneReadings,
     private val ledger: CommandLedger,
-    private val camera: () -> ControlMessage.Camera,
     private val heartbeat: Heartbeat = Heartbeat(),
     private val onDead: () -> Unit = {},
     private val run: (ControlMessage.Command) -> String?,
@@ -45,9 +50,9 @@ class ControlServer(
     ) {
         val client = ControlClient(connection, LineSigner(sessionKey, Side.PHONE))
         val mine = latest.incrementAndGet()
-        client.send(ControlMessage.Welcome(host()))
+        client.send(ControlMessage.Welcome(phone.host()))
         client.send(status())
-        val seen = camera()
+        val seen = phone.camera()
         client.send(seen)
         val watcher = CameraWatcher(client, seen).also { it.start() }
         val pulse = Pulse(client).also { it.start() }
@@ -81,7 +86,7 @@ class ControlServer(
     fun drop() = live.forEach { it.close() }
 
     // Alamat ikut dikirim: Wi-Fi HP bisa baru muncul sesudah jam tersambung lewat Bluetooth.
-    private fun status() = ControlMessage.Status(battery(), host())
+    private fun status() = ControlMessage.Status(phone.battery(), phone.host())
 
     private fun reply(message: ControlMessage): ControlMessage? =
         when (message) {
@@ -111,7 +116,7 @@ class ControlServer(
             try {
                 while (!isInterrupted) {
                     sleep(heartbeat.cameraMs)
-                    val now = camera()
+                    val now = phone.camera()
                     if (now != sent) {
                         client.send(now)
                         sent = now

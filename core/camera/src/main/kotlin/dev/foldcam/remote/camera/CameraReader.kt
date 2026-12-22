@@ -33,8 +33,7 @@ fun readCamera(
     profile: CameraProfile?,
     nodes: List<ScreenNode>,
 ): ControlMessage.Camera {
-    if (profile == null) return ControlMessage.Camera(open = false)
-    val controls = profile.controls ?: return ControlMessage.Camera(open = true)
+    val controls = profile?.controls ?: return ControlMessage.Camera(open = profile != null)
     val mode = nodes.firstNotNullOfOrNull { controls.modeRoots[it.id] } ?: CameraMode.OTHER
     val chips = lensChips(controls, nodes)
     val recording = mode == CameraMode.VIDEO && nodes.any { it.id in controls.recordingIds }

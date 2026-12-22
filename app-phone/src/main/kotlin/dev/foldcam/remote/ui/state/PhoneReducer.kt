@@ -85,8 +85,7 @@ private fun PhoneUiState.session(action: PhoneAction): PhoneUiState {
 private fun panel(
     state: PhoneUiState,
     action: PhoneAction,
-): PhoneUiState =
-    if (action == PhoneAction.OpenCalibration) state.copy(screen = PhoneScreen.Calibrate(state.calibrated)) else state
+): PhoneUiState = if (action == PhoneAction.OpenCalibration) state.copy(screen = PhoneScreen.Calibrate(state.calibrated)) else state
 
 private fun onboarding(
     screen: PhoneScreen.Onboarding,

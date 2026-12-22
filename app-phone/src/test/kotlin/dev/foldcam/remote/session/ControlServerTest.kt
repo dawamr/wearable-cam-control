@@ -31,10 +31,8 @@ class ControlServerTest {
         camera: () -> ControlMessage.Camera = { CLOSED },
         run: (ControlMessage.Command) -> String? = { null.also { presses++ } },
     ) = ControlServer(
-        { "192.168.1.5" },
-        { 80 },
+        PhoneReadings({ "192.168.1.5" }, { 80 }, camera),
         CommandLedger(),
-        camera = camera,
         heartbeat = heartbeat,
         onDead = { deaths.incrementAndGet() },
         run = run,

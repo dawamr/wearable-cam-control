@@ -1,10 +1,14 @@
 package dev.foldcam.remote.camera
 
+import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 
-internal fun AccessibilityNodeInfo.screenBounds(): Bounds = Rect().also(::getBoundsInScreen).let { Bounds(it.left, it.top, it.right, it.bottom) }
+internal fun AccessibilityNodeInfo.screenBounds(): Bounds {
+    val rect = Rect().also(::getBoundsInScreen)
+    return Bounds(rect.left, rect.top, rect.right, rect.bottom)
+}
 
 internal fun nodes(root: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> =
     sequence {
@@ -20,6 +24,13 @@ internal fun nodes(root: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo>
             }
         }
     }
+
+// Hanya event pergantian jendela yang diminta, jadi cache node tidak pernah disegarkan sendiri:
+// tanpa ini durasi rekaman dan teks zoom tidak pernah berubah.
+internal fun AccessibilityService.freshRoot(): AccessibilityNodeInfo? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+    return rootInActiveWindow?.also { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) it.refresh() }
+}
 
 /** Node yang terlihat, berpasangan dengan node aslinya untuk ditekan. */
 internal fun screen(root: AccessibilityNodeInfo): List<Pair<ScreenNode, AccessibilityNodeInfo>> =

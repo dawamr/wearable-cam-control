@@ -108,10 +108,8 @@ class SessionService : Service() {
         val camera = AccessibilityCameraPort()
         val server =
             ControlServer(
-                doors::wifiHost,
-                ::batteryPercent,
+                PhoneReadings(doors::wifiHost, ::batteryPercent, camera::read),
                 CommandLedger(),
-                camera = camera::read,
                 onDead = dropSilent,
                 run = CameraCommands(camera)::run,
             )

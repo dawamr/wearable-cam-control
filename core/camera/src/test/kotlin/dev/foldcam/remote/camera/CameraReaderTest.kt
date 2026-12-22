@@ -14,14 +14,19 @@ private val THREE_MODES = listOf(CameraMode.PHOTO, CameraMode.VIDEO, CameraMode.
 /** Dump uiautomator dari Meizu, sama dengan yang dilihat layanan aksesibilitas. */
 private fun dump(name: String): List<ScreenNode> {
     val file = File("../../docs/superpowers/specs/flyme-dumps/$name.xml")
-    val elements = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("node")
+    val elements =
+        DocumentBuilderFactory
+            .newInstance()
+            .newDocumentBuilder()
+            .parse(file)
+            .getElementsByTagName("node")
     return (0 until elements.length).map { index ->
         val node = elements.item(index) as Element
-        val (left, top, right, bottom) = Regex("""\d+""").findAll(node.getAttribute("bounds")).map { it.value.toInt() }.toList()
+        val edges = Regex("""\d+""").findAll(node.getAttribute("bounds")).map { it.value.toInt() }.iterator()
         ScreenNode(
             node.getAttribute("resource-id").substringAfter(":id/").ifEmpty { null },
             node.getAttribute("text").ifEmpty { null },
-            Bounds(left, top, right, bottom),
+            Bounds(edges.next(), edges.next(), edges.next(), edges.next()),
         )
     }
 }

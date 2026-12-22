@@ -6,8 +6,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.Module
 import dagger.Provides
@@ -26,10 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Singleton
 
-private val X = floatPreferencesKey("x")
-private val Y = floatPreferencesKey("y")
-private val WIDTH = intPreferencesKey("width")
-private val HEIGHT = intPreferencesKey("height")
+/** "x y lebar tinggi" dalam satu kunci, supaya tidak pernah tersimpan separuh. */
+private val POINT = stringPreferencesKey("point")
 
 /** Berkas rusak berarti belum dikalibrasi, bukan aplikasi yang tidak bisa dibuka. */
 internal val calibrationCorruption = ReplaceFileCorruptionHandler<Preferences> { emptyPreferences() }
@@ -60,14 +57,7 @@ class DataStoreCalibrationStore(
 
     override fun save(point: ShutterPoint) {
         use(point)
-        writes.launch {
-            store.edit {
-                it[X] = point.x
-                it[Y] = point.y
-                it[WIDTH] = point.windowWidth
-                it[HEIGHT] = point.windowHeight
-            }
-        }
+        writes.launch { store.edit { it[POINT] = "${point.x} ${point.y} ${point.windowWidth} ${point.windowHeight}" } }
     }
 
     override fun clear() {
@@ -80,13 +70,8 @@ class DataStoreCalibrationStore(
         CameraController.shutterPoint = point
     }
 
-    private fun decode(prefs: Preferences): ShutterPoint? {
-        val x = prefs[X]
-        val y = prefs[Y]
-        val width = prefs[WIDTH]
-        val height = prefs[HEIGHT]
-        return if (x == null || y == null || width == null || height == null) null else ShutterPoint(x, y, width, height)
-    }
+    private fun decode(prefs: Preferences): ShutterPoint? =
+        prefs[POINT]?.split(" ")?.iterator()?.run { ShutterPoint(next().toFloat(), next().toFloat(), next().toInt(), next().toInt()) }
 }
 
 @Module

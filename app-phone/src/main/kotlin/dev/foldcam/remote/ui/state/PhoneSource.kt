@@ -40,12 +40,14 @@ class FakePhoneSource(
 
     override fun dispatch(action: PhoneAction) {
         // Tanpa kamera sungguhan, kalibrasi langsung dianggap selesai.
-        if (action == PhoneAction.StartCalibration || action == PhoneAction.ClearCalibration) {
-            dispatch(PhoneAction.CalibrationChanged(action == PhoneAction.StartCalibration))
-            return
-        }
+        val applied =
+            when (action) {
+                PhoneAction.StartCalibration -> PhoneAction.CalibrationChanged(true)
+                PhoneAction.ClearCalibration -> PhoneAction.CalibrationChanged(false)
+                else -> action
+            }
         val before = current.value
-        current.update { reduce(it, action) }
+        current.update { reduce(it, applied) }
         val after = current.value
         if (after == before) return
         val screen = after.screen

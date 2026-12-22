@@ -64,6 +64,13 @@ import dev.foldcam.remote.ui.state.Step
 import dev.foldcam.remote.ui.state.phoneScenes
 import javax.inject.Inject
 
+/** Yang dibutuhkan sumber data asli. */
+data class PhoneDependencies(
+    val sessions: SessionManager,
+    val watches: WatchRegistry,
+    val calibration: CalibrationStore,
+)
+
 class PhoneViewModel : ViewModel() {
     private var source: PhoneSource? = null
 
@@ -71,14 +78,14 @@ class PhoneViewModel : ViewModel() {
     fun source(
         scene: String?,
         foldable: Boolean,
-        sessions: SessionManager,
-        watches: WatchRegistry,
-        calibration: CalibrationStore,
+        deps: PhoneDependencies,
         app: Context,
     ): PhoneSource =
         source ?: (
             phoneScenes(foldable)[scene]?.let { FakePhoneSource(viewModelScope, it) }
-                ?: RealPhoneSource(viewModelScope, sessions.state, foldable, watches, calibration) { bluetoothPairing(app, it) }
+                ?: RealPhoneSource(viewModelScope, deps.sessions.state, foldable, deps.watches, deps.calibration) {
+                    bluetoothPairing(app, it)
+                }
         ).also { source = it }
 
     fun open(state: PhoneUiState) {
@@ -183,7 +190,8 @@ class MainActivity :
         val foldable = packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
         // Peluncur izin harus terdaftar sebelum Activity dimulai.
         permissions.hashCode()
-        real = model.source(scene, foldable, sessions, watches, calibrations, applicationContext) as? RealPhoneSource
+        val deps = PhoneDependencies(sessions, watches, calibrations)
+        real = model.source(scene, foldable, deps, applicationContext) as? RealPhoneSource
         real?.effects = this
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
@@ -198,10 +206,7 @@ class MainActivity :
             FoldCamTheme {
                 var picking by remember { mutableStateOf(false) }
                 var generation by remember { mutableStateOf(0) }
-                val source =
-                    remember(generation) {
-                        model.source(scene, foldable, sessions, watches, calibrations, applicationContext)
-                    }
+                val source = remember(generation) { model.source(scene, foldable, deps, applicationContext) }
                 val state by source.state.collectAsStateWithLifecycle()
                 Box(Modifier.fillMaxSize().background(FoldColors.Black)) {
                     if (picking) {
