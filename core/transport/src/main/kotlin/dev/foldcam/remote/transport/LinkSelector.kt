@@ -58,7 +58,7 @@ class LinkSelector(
         }
     }
 
-    private fun openWifi(
+    internal fun openWifi(
         phone: PhoneId,
         host: String,
     ): Link? {

@@ -14,17 +14,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.PipedInputStream
-import java.io.PipedOutputStream
 import kotlin.concurrent.thread
-
-private fun pair(): Pair<Connection, Connection> {
-    val toPhone = PipedOutputStream()
-    val toWatch = PipedOutputStream()
-    val phone = Connection(PipedInputStream(toPhone, 8192), toWatch) { toWatch.close() }
-    val watch = Connection(PipedInputStream(toWatch, 8192), toPhone) { toPhone.close() }
-    return watch to phone
-}
 
 private fun line(message: ControlMessage) = ControlCodec.encode(message) + "\n"
 
@@ -37,7 +27,7 @@ class HandshakeTest {
         channel: Channel = Channel.CONTROL,
         keyFor: (String) -> ByteArray? = { key },
     ): Pair<Handshake.Accepted?, Result<ByteArray>> {
-        val (watch, phone) = pair()
+        val (watch, phone) = pipedPair()
         var accepted: Handshake.Accepted? = null
         val server =
             thread {

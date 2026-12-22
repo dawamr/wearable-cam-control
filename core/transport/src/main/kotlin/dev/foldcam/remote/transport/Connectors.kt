@@ -2,6 +2,7 @@ package dev.foldcam.remote.transport
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -58,9 +59,9 @@ interface Connectors {
 class AndroidConnectors(
     private val context: Context,
 ) : Connectors {
-    override fun bluetoothControl(phone: PhoneId) = bluetooth(phone, Endpoints.CONTROL_UUID, Channel.CONTROL)
+    override fun bluetoothControl(phone: PhoneId) = greeted(socket(phone.address, Endpoints.CONTROL_UUID), phone, Channel.CONTROL)
 
-    override fun bluetoothVideo(phone: PhoneId) = bluetooth(phone, Endpoints.VIDEO_UUID, Channel.VIDEO)
+    override fun bluetoothVideo(phone: PhoneId) = greeted(socket(phone.address, Endpoints.VIDEO_UUID), phone, Channel.VIDEO)
 
     override fun tcpVideo(
         phone: PhoneId,
@@ -72,19 +73,31 @@ class AndroidConnectors(
         host: String,
     ) = greeted(tcp(host, Endpoints.CONTROL_TCP_PORT, receiveBuffer = null), phone, Channel.CONTROL)
 
+    /** HP yang dipasangkan lewat Bluetooth, sebagai kandidat kanal pairing FoldCam. */
     @SuppressLint("MissingPermission")
-    private fun bluetooth(
-        phone: PhoneId,
+    fun pairingCandidates(): List<Pair<String, () -> Connection>> {
+        if (!permitted()) return emptyList()
+        val major = BluetoothClass.Device.Major.PHONE
+        return adapter()
+            .bondedDevices
+            .filter { it.bluetoothClass?.majorDeviceClass in setOf(major, BluetoothClass.Device.Major.UNCATEGORIZED) }
+            .sortedBy { it.bluetoothClass?.majorDeviceClass != major }
+            .map { device -> device.address to { socket(device.address, Endpoints.PAIRING_UUID) } }
+    }
+
+    private fun permitted() =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    private fun adapter() = context.getSystemService(BluetoothManager::class.java).adapter
+
+    @SuppressLint("MissingPermission")
+    private fun socket(
+        address: String,
         uuid: UUID,
-        channel: Channel,
-    ): Secured {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) {
-            throw IOException("Izin Bluetooth belum diberikan")
-        }
-        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
-        val socket = adapter.getRemoteDevice(phone.address).createRfcommSocketToServiceRecord(uuid)
+    ): Connection {
+        if (!permitted()) throw IOException("Izin Bluetooth belum diberikan")
+        val socket = adapter().getRemoteDevice(address).createRfcommSocketToServiceRecord(uuid)
         var connected = false
         try {
             socket.connect()
@@ -92,8 +105,7 @@ class AndroidConnectors(
         } finally {
             if (!connected) socket.close()
         }
-        val connection = Connection(socket.inputStream, socket.outputStream) { socket.close() }
-        return greeted(connection, phone, channel)
+        return Connection(socket.inputStream, socket.outputStream) { socket.close() }
     }
 
     // Wear OS biasanya menyalurkan jaringan lewat HP (Bluetooth), jadi Wi-Fi diminta secara eksplisit.
@@ -157,20 +169,4 @@ class AndroidConnectors(
             if (!accepted) connection.close()
         }
     }
-}
-
-/** Mencoba tiap kandidat berurutan dan mengembalikan yang pertama tersambung. */
-internal fun <T, R> firstReachable(
-    candidates: List<T>,
-    connect: (T) -> R,
-): R {
-    var failure: IOException? = null
-    for (candidate in candidates) {
-        try {
-            return connect(candidate)
-        } catch (e: IOException) {
-            failure = e
-        }
-    }
-    throw failure ?: IOException("HP belum dipasangkan lewat Bluetooth")
 }
