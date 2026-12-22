@@ -18,6 +18,7 @@
     <string name="fail_service_off">Turn on FoldCam accessibility on the phone</string>
     <string name="fail_calibrating">Finish calibrating on the phone</string>
     <string name="fail_covered">Something on the phone covers the camera</string>
+    <string name="fail_lens_hidden">Zoom isn\'t available right now</string>
     <string name="fail_no_reply">Phone did not reply</string>
     <string name="tap_to_cancel">Tap to cancel</string>
     <string name="unpaired_title">Not paired</string>

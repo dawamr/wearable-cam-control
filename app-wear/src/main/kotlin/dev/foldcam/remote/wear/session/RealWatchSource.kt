@@ -262,6 +262,7 @@ private fun String.toFailReason() =
         FailureReason.ACCESSIBILITY_OFF -> FailReason.SERVICE_OFF
         FailureReason.CALIBRATING -> FailReason.CALIBRATING
         FailureReason.COVERED -> FailReason.COVERED
+        FailureReason.LENS_HIDDEN -> FailReason.LENS_HIDDEN
         FailureReason.WRONG_MODE, FailureReason.NOT_CONFIRMED, FailureReason.NOT_FOUND -> FailReason.NOT_CHANGED
         else -> FailReason.PRESS_FAILED
     }

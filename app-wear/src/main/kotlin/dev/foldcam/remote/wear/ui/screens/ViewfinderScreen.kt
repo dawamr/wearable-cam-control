@@ -260,6 +260,7 @@ private fun FailReason.message() =
         FailReason.SERVICE_OFF -> R.string.fail_service_off
         FailReason.CALIBRATING -> R.string.fail_calibrating
         FailReason.COVERED -> R.string.fail_covered
+        FailReason.LENS_HIDDEN -> R.string.fail_lens_hidden
     }
 
 @Composable

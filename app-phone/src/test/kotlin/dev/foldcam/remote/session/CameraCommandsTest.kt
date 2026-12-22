@@ -10,6 +10,7 @@ import dev.foldcam.remote.protocol.ControlMessage.Camera
 import dev.foldcam.remote.protocol.FailureReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private fun camera(
@@ -28,6 +29,12 @@ private class FakeCamera(
     var polls = 0
     val presses = mutableListOf<String>()
     var failure: String? = null
+
+    /** Jawaban tekanan lensa berurutan, yang terakhir diulang; kosong berarti [failure]. */
+    var lensAnswers: List<String?> = emptyList()
+    var reveal: String? = null
+    val forgotten = mutableListOf<CameraMode>()
+    private var lensPresses = 0
     override var calibrating = false
 
     override fun read(): Camera {
@@ -39,7 +46,19 @@ private class FakeCamera(
 
     override fun tapMode(target: CameraMode) = press("mode $target")
 
-    override fun tapLens(lens: String) = press("lens $lens")
+    override fun tapLens(lens: String): String? {
+        val failed = press("lens $lens")
+        return if (lensAnswers.isEmpty()) failed else lensAnswers[minOf(lensPresses++, lensAnswers.lastIndex)]
+    }
+
+    override fun revealLenses(): String? {
+        presses += "reveal"
+        return reveal
+    }
+
+    override fun forgetLenses(mode: CameraMode) {
+        forgotten += mode
+    }
 
     private fun press(what: String): String? {
         presses += what
@@ -186,6 +205,51 @@ class CameraCommandsTest {
 
         assertNull(fake.run(ControlMessage.SetLens("a", "0.5")))
         assertEquals(listOf("lens 0.5"), fake.presses)
+    }
+
+    @Test
+    fun aHiddenLensIsRevealedThenPressed() {
+        val fake = FakeCamera(camera(), camera(lens = "2")).apply { lensAnswers = listOf(FailureReason.NOT_FOUND, null) }
+
+        assertNull(fake.run(ControlMessage.SetLens("a", "2")))
+        assertEquals(listOf("lens 2", "reveal", "lens 2"), fake.presses)
+    }
+
+    @Test
+    fun aLensThatStaysHiddenIsForgotten() {
+        val fake = FakeCamera(camera()).apply { lensAnswers = listOf(FailureReason.NOT_FOUND) }
+        var sleeps = 0
+
+        val result = CameraCommands(fake, sleep = { sleeps++ }).run(ControlMessage.SetLens("a", "2"))
+
+        assertEquals(FailureReason.LENS_HIDDEN, result)
+        assertEquals(listOf(PHOTO), fake.forgotten)
+        assertTrue("menunggu $sleeps kali", sleeps <= 25)
+    }
+
+    @Test
+    fun withoutARevealTheLensIsReportedHiddenAtOnce() {
+        val fake =
+            FakeCamera(camera()).apply {
+                lensAnswers = listOf(FailureReason.NOT_FOUND)
+                reveal = FailureReason.NOT_FOUND
+            }
+
+        assertEquals(FailureReason.LENS_HIDDEN, fake.run(ControlMessage.SetLens("a", "2")))
+        assertEquals(1, fake.presses.count { it == "lens 2" })
+    }
+
+    // Jendela lain yang menutupi kamera bukan lensa yang tersembunyi: daftarnya tidak boleh dilupakan.
+    @Test
+    fun aRefusedRevealKeepsItsReason() {
+        val fake =
+            FakeCamera(camera()).apply {
+                lensAnswers = listOf(FailureReason.NOT_FOUND)
+                reveal = FailureReason.COVERED
+            }
+
+        assertEquals(FailureReason.COVERED, fake.run(ControlMessage.SetLens("a", "2")))
+        assertEquals(emptyList<CameraMode>(), fake.forgotten)
     }
 
     @Test

@@ -89,6 +89,12 @@ fun lensChip(
     lens: String,
 ): ScreenNode? = lensChips(controls, nodes).firstOrNull { it.lens == lens }?.node
 
+/** Chip yang tersisa dari panel yang menyusut, bila profilnya bisa membukanya dengan mengetuknya. */
+fun collapsedChip(
+    controls: CameraControls,
+    nodes: List<ScreenNode>,
+): ScreenNode? = if (controls.revealByChip) lensChips(controls, nodes).singleOrNull()?.node else null
+
 private class Chip(
     val node: ScreenNode,
     val lens: String,

@@ -156,6 +156,15 @@ class CameraReaderTest {
     }
 
     @Test
+    fun onlyALoneChipCanBeTheReveal() {
+        val revealing = controls.copy(revealByChip = true)
+
+        assertNull(collapsedChip(revealing, dump("photo")))
+        assertEquals("1x", collapsedChip(revealing, dump("photo-one-chip"))?.text)
+        assertNull(collapsedChip(controls.copy(revealByChip = false), dump("photo-one-chip")))
+    }
+
+    @Test
     fun lensChipIsFoundByItsNumber() {
         val chip = requireNotNull(lensChip(controls, dump("photo"), "0.5"))
 

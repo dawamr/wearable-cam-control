@@ -169,6 +169,7 @@ object FailureReason {
     const val CALIBRATING = "calibrating"
     const val ACCESSIBILITY_OFF = "accessibility_off"
     const val COVERED = "covered"
+    const val LENS_HIDDEN = "lens_hidden"
 }
 
 enum class Channel { CONTROL, VIDEO }

@@ -76,6 +76,12 @@ object CameraController {
             service.pressControl({ _, controls, seen -> lensChip(controls, seen, lens) }, wanted, done)
         }
 
+    /** Mengetuk chip yang tersisa dari panel zoom yang menyusut. */
+    suspend fun revealLenses(): String? =
+        press { service, wanted, done ->
+            service.pressControl({ _, controls, seen -> collapsedChip(controls, seen) }, wanted, done)
+        }
+
     /** Menahan layar tetap menyala lewat overlay; berlaku juga bila layanan baru tersambung belakangan. */
     fun keepScreenOn(on: Boolean) {
         keepOn = on

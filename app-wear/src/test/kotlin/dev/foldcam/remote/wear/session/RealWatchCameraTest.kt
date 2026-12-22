@@ -195,4 +195,16 @@ class RealWatchCameraTest : RealWatchSourceFixture() {
 
             assertEquals(ShotFeedback.Failed(1, FailReason.COVERED), source.view.shot)
         }
+
+    @Test
+    fun aHiddenLensHasItsOwnReason() =
+        runTest {
+            val source = source()
+            says(camera())
+
+            source.shoot()
+            says(ControlMessage.CommandFailed("id0", "lens_hidden"))
+
+            assertEquals(ShotFeedback.Failed(1, FailReason.LENS_HIDDEN), source.view.shot)
+        }
 }

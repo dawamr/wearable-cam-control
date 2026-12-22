@@ -17,6 +17,12 @@ interface CameraPort {
 
     fun tapLens(lens: String): String?
 
+    /** Membuka panel zoom yang menyusut; null bila tekanan terkirim. */
+    fun revealLenses(): String?
+
+    /** Lensa yang diingat untuk [mode] ternyata tidak bisa dicapai. */
+    fun forgetLenses(mode: CameraMode)
+
     val calibrating: Boolean
 }
 
@@ -84,7 +90,26 @@ class CameraCommands(
     private fun lens(
         now: ControlMessage.Camera,
         lens: String,
-    ): String? = if (now.lens == lens) null else camera.tapLens(lens) ?: Budget().await { it.lens == lens }.failure
+    ): String? {
+        if (now.lens == lens) return null
+        val budget = Budget()
+        var failed = camera.tapLens(lens)
+        if (failed == FailureReason.NOT_FOUND) failed = revealed(lens, budget)
+        if (failed == FailureReason.NOT_FOUND) {
+            camera.forgetLenses(now.mode)
+            return FailureReason.LENS_HIDDEN
+        }
+        return failed ?: budget.await { it.lens == lens }.failure
+    }
+
+    /** Membuka panel lalu menekan [lens] begitu chipnya muncul. */
+    private fun revealed(
+        lens: String,
+        budget: Budget,
+    ): String? {
+        val failed = camera.revealLenses()
+        return if (failed == null) budget.retry { camera.tapLens(lens) } else failed
+    }
 
     private class Seen(
         val camera: ControlMessage.Camera,
@@ -98,12 +123,27 @@ class CameraCommands(
         // Bacaan yang lambat tidak boleh memanjangkan batas melewati kesabaran jam.
         private val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(confirmMs)
 
+        /** Mengulang [press] selama yang ditekan belum muncul di layar. */
+        fun retry(press: () -> String?): String? {
+            var result: String? = FailureReason.NOT_FOUND
+            while (result == FailureReason.NOT_FOUND && pause()) result = press()
+            return result
+        }
+
+        /** false bila waktunya habis. */
+        private fun pause(): Boolean {
+            val left = polls > 0 && System.nanoTime() < deadline
+            if (left) {
+                polls--
+                sleep(pollMs)
+            }
+            return left
+        }
+
         fun await(done: (ControlMessage.Camera) -> Boolean): Seen {
             var latest = ControlMessage.Camera(open = false)
             var confirmed = false
-            while (!confirmed && polls > 0 && System.nanoTime() < deadline) {
-                polls--
-                sleep(pollMs)
+            while (!confirmed && pause()) {
                 latest = camera.read()
                 // Layar yang tidak terbaca tidak membuktikan apa pun, termasuk "tidak merekam": tunggu.
                 confirmed = latest.open && done(latest)

@@ -9,6 +9,8 @@ data class CameraControls(
     /** Teks judul mode, huruf kecil. */
     val modeLabels: Map<CameraMode, Set<String>>,
     val lensIds: List<String>,
+    /** Panel zoom yang menyusut bisa dibuka dengan mengetuk satu-satunya chip yang tersisa. */
+    val revealByChip: Boolean,
     /** Salah satunya terlihat hanya selagi merekam. */
     val recordingIds: Set<String>,
     val recordingTimeId: String,
@@ -56,6 +58,8 @@ private val FLYME_CONTROLS =
                 CameraMode.PORTRAIT to setOf("portrait", "potret"),
             ),
         lensIds = listOf("bx_zoom_first", "bx_zoom_second", "bx_zoom_third"),
+        // Belum terbukti di perangkat (docs/stage34-results.md, "Zoom chips").
+        revealByChip = false,
         recordingIds = setOf("riv_video_pause", "riv_video_snap"),
         recordingTimeId = "recording_time",
     )
