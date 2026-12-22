@@ -3,13 +3,11 @@
     <string name="app_name">FoldCam</string>
     <string name="wifi">Wi-Fi</string>
     <string name="bluetooth">Bluetooth</string>
-    <string name="status_pill">%1$s · %2$d fps · %3$d%%</string>
     <string name="recording_pill">REC %1$s</string>
     <string name="shutter">Ambil foto</string>
     <string name="start_recording">Mulai rekam</string>
     <string name="stop_recording">Berhenti merekam</string>
-    <string name="timer_off">Mati</string>
-    <string name="timer_seconds">%1$dd</string>
+    <string name="timer_seconds">%1$d dtk</string>
     <string name="mode_photo">Foto</string>
     <string name="mode_video">Video</string>
     <string name="mode_portrait">Potret</string>
@@ -42,4 +40,10 @@
     <string name="fail_not_changed">Kamera tidak berubah</string>
     <string name="phone_still_recording">HP terus merekam</string>
     <string name="check_recording">Periksa rekaman di HP</string>
+    <string name="phone_battery">HP %1$d%%</string>
+    <string name="previous_mode">Mode sebelumnya</string>
+    <string name="next_mode">Mode berikutnya</string>
+    <string name="zoom_label">Zoom %1$s</string>
+    <string name="timer_label_off">Timer mati</string>
+    <string name="timer_label_on">Timer %1$d detik</string>
 </resources>

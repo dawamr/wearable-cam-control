@@ -77,17 +77,3 @@ fun PreviewSlot(modifier: Modifier = Modifier) {
         }
     }
 }
-
-/** Grid sepertiga; hanya untuk viewfinder, bukan bagian dari gambar. */
-@Composable
-fun GridOverlay(modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val grid = Color.White.copy(alpha = 0.3f)
-        for (third in 1..2) {
-            drawLine(grid, Offset(w * third / 3, 0f), Offset(w * third / 3, h), 1.dp.toPx())
-            drawLine(grid, Offset(0f, h * third / 3), Offset(w, h * third / 3), 1.dp.toPx())
-        }
-    }
-}

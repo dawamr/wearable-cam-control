@@ -319,4 +319,15 @@ class WatchReducerTest {
         assertNull(WatchUiState.Connecting(TransportKind.BLUETOOTH).screenHoldMs)
         assertNull(ready().act(WatchAction.LinkLost).screenHoldMs)
     }
+
+    // 0 berarti belum dilaporkan, bukan baterai habis.
+    @Test
+    fun onlyALowReportedPhoneBatteryIsShown() {
+        fun shown(percent: Int) = view.copy(phoneBattery = percent).lowBattery
+
+        assertNull(shown(0))
+        assertEquals(1, shown(1))
+        assertEquals(20, shown(20))
+        assertNull(shown(21))
+    }
 }

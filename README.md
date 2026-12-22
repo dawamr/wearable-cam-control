@@ -43,4 +43,8 @@ Aplikasi ini tidak memakai izin kamera atau mikrofon.
 - Kebutuhan produk: [docs/PRD.md](docs/PRD.md)
 - Desain dan rencana: [docs/superpowers](docs/superpowers)
 
+## Third-party
+
+Ikon di aplikasi berasal dari [Material Symbols](https://github.com/google/material-design-icons) (Google, lisensi Apache 2.0).
+
 Lisensi MIT.

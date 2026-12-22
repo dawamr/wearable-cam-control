@@ -77,6 +77,12 @@ data class Viewfinder(
     val shownLens: String get() = (asked as? CameraRequest.Lens)?.lens ?: lens
 }
 
+private const val LOW_BATTERY = 20
+
+/** Persen baterai HP bila perlu ditampilkan; 0 berarti HP belum melaporkannya. */
+val Viewfinder.lowBattery: Int?
+    get() = phoneBattery.takeIf { it in 1..LOW_BATTERY }
+
 enum class LinkProblem { LINK_LOST, CONNECT_FAILED, SESSION_ENDED, UPDATE_NEEDED }
 
 sealed interface WatchUiState {

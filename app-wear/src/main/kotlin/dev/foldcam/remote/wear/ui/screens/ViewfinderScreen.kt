@@ -3,6 +3,7 @@ package dev.foldcam.remote.wear.ui.screens
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -35,7 +35,6 @@ import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,13 +42,12 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Text
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.design.FoldDimens
+import dev.foldcam.remote.design.StateRing
 import dev.foldcam.remote.design.rememberTapGuard
 import dev.foldcam.remote.wear.R
 import dev.foldcam.remote.wear.ui.state.CaptureMode
 import dev.foldcam.remote.wear.ui.state.FailReason
-import dev.foldcam.remote.wear.ui.state.Feature
 import dev.foldcam.remote.wear.ui.state.ShotFeedback
-import dev.foldcam.remote.wear.ui.state.TimerSetting
 import dev.foldcam.remote.wear.ui.state.Viewfinder
 import dev.foldcam.remote.wear.ui.state.WatchAction
 import kotlinx.coroutines.delay
@@ -59,7 +57,10 @@ private const val SWIPE_DP = 40
 private const val ROTARY_STEP = 48f
 private const val FOCUS_MS = 1_200L
 private const val FLASH_MS = 380
-private const val SECONDS_PER_MINUTE = 60
+private const val SECOND_MS = 1_000
+private const val COUNTDOWN_DIM = 0.35f
+private val CHECK_SIZE = 44.dp
+private val CHECK_CENTER = 86.dp
 
 @Composable
 fun ViewfinderScreen(
@@ -83,16 +84,15 @@ fun ViewfinderScreen(
     }
     val onFocus: ((Offset) -> Unit)? = if (focusFeedback) ({ focusAt = it }) else null
     Box(Modifier.fillMaxSize().then(viewfinderInput(act, onFocus))) {
-        GridOverlay()
         focusAt?.let { FocusBracket(it, Modifier.fillMaxSize()) }
-        TopStatus(view, onOpenScenes, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         val countdown = view.countdown
         if (countdown != null) {
             val guard = rememberTapGuard(Unit, guardAppearance = true)
-            Countdown(countdown) { guard { act(WatchAction.CancelCountdown) } }
+            Countdown(countdown, view.timer.seconds) { guard { act(WatchAction.CancelCountdown) } }
         } else {
-            BottomControls(view, act)
+            ViewfinderControls(view, act, onOpenScenes)
         }
+        if (view.recordingSeconds != null) StateRing(FoldColors.Rec)
         ShotOverlay(view)
     }
 }
@@ -131,94 +131,24 @@ private fun viewfinderInput(
 }
 
 @Composable
-private fun TopStatus(
-    view: Viewfinder,
-    onOpenScenes: () -> Unit,
-    modifier: Modifier,
-) {
-    val recording = view.recordingSeconds
-    val debug = modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenScenes() }) }
-    if (recording != null) {
-        val time = "%02d:%02d".format(recording / SECONDS_PER_MINUTE, recording % SECONDS_PER_MINUTE)
-        Box(debug.background(Scrim, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp)) {
-            Text(
-                "● " + stringResource(R.string.recording_pill, time),
-                color = FoldColors.Rec,
-                style = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
-            )
-        }
-    } else {
-        val text = stringResource(R.string.status_pill, transportName(view.transport), view.fps, view.phoneBattery)
-        Pill("● $text", FoldColors.Live, debug)
-    }
-}
-
-@Composable
-private fun BottomControls(
-    view: Viewfinder,
-    act: (WatchAction) -> Unit,
-) {
-    val recording = view.recordingSeconds != null
-    val timer =
-        if (view.timer == TimerSetting.OFF) {
-            stringResource(R.string.timer_off)
-        } else {
-            stringResource(R.string.timer_seconds, view.timer.seconds)
-        }
-    val mode =
-        stringResource(
-            when (view.shownMode) {
-                CaptureMode.PHOTO -> R.string.mode_photo
-                CaptureMode.VIDEO -> R.string.mode_video
-                CaptureMode.PORTRAIT -> R.string.mode_portrait
-                CaptureMode.OTHER -> R.string.mode_other
-            },
-        )
-    val guard = rememberTapGuard(recording)
-    // Selagi mode diganti shutter menunggu HP membuktikannya.
-    val ready = view.cameraOpen && view.mode != CaptureMode.OTHER && view.shownMode == view.mode
-    Box(Modifier.fillMaxSize()) {
-        if (Feature.LENS in view.features) {
-            LensChip(
-                view.shownLens,
-                view.cameraOpen && view.lenses.size > 1,
-                { act(WatchAction.NextLens) },
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp),
-            )
-        }
-        if (Feature.TIMER in view.features) {
-            SideButton(
-                timer,
-                !recording,
-                { act(WatchAction.CycleTimer) },
-                Modifier.align(Alignment.BottomCenter).offset(x = (-64).dp).padding(bottom = 34.dp),
-            )
-        }
-        ShutterButton(
-            recording,
-            view.shownMode == CaptureMode.VIDEO,
-            ready,
-            { guard { act(WatchAction.Shutter) } },
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-        )
-        if (Feature.MODE in view.features) {
-            SideButton(
-                mode,
-                view.cameraOpen && !recording,
-                { act(WatchAction.NextMode) },
-                Modifier.align(Alignment.BottomCenter).offset(x = 64.dp).padding(bottom = 34.dp),
-            )
-        }
-    }
-}
-
-@Composable
 private fun Countdown(
     seconds: Int,
+    total: Int,
     onCancel: () -> Unit,
 ) {
     BackHandler(onBack = onCancel)
-    Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
+    val whole = total.coerceAtLeast(1).toFloat()
+    val left = remember { Animatable(seconds / whole) }
+    // Cincin menyusut mulus selama satu detik yang sedang dihitung.
+    LaunchedEffect(seconds) {
+        left.snapTo(seconds / whole)
+        left.animateTo((seconds - 1) / whole, tween(SECOND_MS, easing = LinearEasing))
+    }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = COUNTDOWN_DIM)).clickable(onClick = onCancel),
+        contentAlignment = Alignment.Center,
+    ) {
+        StateRing(FoldColors.Signal, left.value)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$seconds", color = Color.White, style = TextStyle(fontSize = 76.sp, fontWeight = FontWeight.Bold))
             Pill(stringResource(R.string.tap_to_cancel), null)
@@ -237,18 +167,22 @@ private fun ShotOverlay(view: Viewfinder) {
         }
     }
     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
+    if (shot is ShotFeedback.Taken && view.cameraOpen) TakenCheck()
     // Kamera yang tertutup menjelaskan kegagalan apa pun, jadi hanya itu yang disebut.
     if (!view.cameraOpen) {
         Notice(stringResource(if (view.serviceOff) R.string.fail_service_off else R.string.fail_camera), FoldColors.Amber)
         return
     }
-    val message =
-        when (shot) {
-            is ShotFeedback.Taken -> stringResource(R.string.shot_taken)
-            is ShotFeedback.Failed -> stringResource(shot.reason.message())
-            is ShotFeedback.Pending, null -> return
+    if (shot is ShotFeedback.Failed) Notice(stringResource(shot.reason.message()), FoldColors.Amber)
+}
+
+@Composable
+private fun TakenCheck() {
+    Box(Modifier.fillMaxSize().padding(top = CHECK_CENTER - CHECK_SIZE / 2), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.size(CHECK_SIZE).background(FoldColors.Live, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(R.drawable.ic_check, Color.Black, Modifier.size(30.dp), stringResource(R.string.shot_taken))
         }
-    Notice(message, if (shot is ShotFeedback.Taken) null else FoldColors.Amber)
+    }
 }
 
 private fun FailReason.message() =
@@ -268,8 +202,8 @@ private fun Notice(
     message: String,
     color: Color?,
 ) {
-    // Tepat di bawah pill status: dua baris pun tidak menutup chip zoom.
-    Box(Modifier.fillMaxSize().padding(top = 42.dp), contentAlignment = Alignment.TopCenter) {
+    // Di bawah pill mode: dua baris pun tidak menutup tombol samping.
+    Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) {
         Pill(message, color)
     }
 }

@@ -1,10 +1,13 @@
 package dev.foldcam.remote.wear.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -17,13 +20,16 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Text
@@ -97,12 +103,14 @@ fun ShutterButton(
     }
 }
 
+/** Tombol bundar 48dp di tepi layar; [label] dibacakan pembaca layar. */
 @Composable
 fun SideButton(
-    text: String,
+    label: String,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
         modifier
@@ -111,33 +119,43 @@ fun SideButton(
             .clip(CircleShape)
             .background(Scrim)
             .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold), maxLines = 1, color = FoldColors.Text)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }
 }
 
-/** Chip kecil dengan target sentuh tetap 48dp. */
+/** Teks di dalam tombol samping. */
 @Composable
-fun LensChip(
+fun SideText(
     text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
+    color: Color = FoldColors.Text,
+    size: TextUnit = 12.sp,
+) = Text(text, color = color, style = TextStyle(fontSize = size, fontWeight = FontWeight.Bold), maxLines = 1)
+
+@Composable
+fun Icon(
+    drawable: Int,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+) = Image(painterResource(drawable), label, modifier, colorFilter = ColorFilter.tint(tint))
+
+/** Wi-Fi hijau, Bluetooth kuning: angka tidak perlu dibaca selagi tidak ada masalah. */
+@Composable
+fun TransportIcon(
+    transport: TransportKind,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier
-            .size(FoldDimens.SideButton)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(Scrim), contentAlignment = Alignment.Center) {
-            Text(text, style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold), maxLines = 1, color = FoldColors.Text)
-        }
-    }
+    val wifi = transport == TransportKind.WIFI
+    Icon(
+        if (wifi) R.drawable.ic_wifi else R.drawable.ic_bluetooth,
+        if (wifi) FoldColors.Live else FoldColors.Amber,
+        modifier.size(16.dp),
+        transportName(transport),
+    )
 }
 
 @Composable

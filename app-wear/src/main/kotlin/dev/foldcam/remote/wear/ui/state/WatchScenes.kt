@@ -27,6 +27,11 @@ val watchScenes: Map<String, WatchUiState> =
         "update" to WatchUiState.Disconnected(defaultViewfinder, LinkProblem.UPDATE_NEEDED),
         "disconnected-recording" to
             WatchUiState.Disconnected(defaultViewfinder.copy(mode = CaptureMode.VIDEO, recordingSeconds = 42)),
+        "video" to WatchUiState.Ready(defaultViewfinder.copy(mode = CaptureMode.VIDEO)),
+        "bluetooth-low-battery" to
+            WatchUiState.Ready(defaultViewfinder.copy(transport = TransportKind.BLUETOOTH, phoneBattery = 15)),
+        "shutter-only" to WatchUiState.Ready(defaultViewfinder.copy(features = setOf(Feature.TIMER))),
+        "lens-hidden" to WatchUiState.Ready(defaultViewfinder.copy(shot = ShotFeedback.Failed(1, FailReason.LENS_HIDDEN))),
         "disconnected-starting" to
             WatchUiState.Disconnected(defaultViewfinder.copy(mode = CaptureMode.VIDEO), recordingUnconfirmed = true),
     )

@@ -3,13 +3,11 @@
     <string name="app_name">FoldCam</string>
     <string name="wifi">Wi-Fi</string>
     <string name="bluetooth">Bluetooth</string>
-    <string name="status_pill">%1$s · %2$d fps · %3$d%%</string>
     <string name="recording_pill">REC %1$s</string>
     <string name="shutter">Take photo</string>
     <string name="start_recording">Start recording</string>
     <string name="stop_recording">Stop recording</string>
-    <string name="timer_off">Off</string>
-    <string name="timer_seconds">%1$ds</string>
+    <string name="timer_seconds">%1$d s</string>
     <string name="mode_photo">Photo</string>
     <string name="mode_video">Video</string>
     <string name="mode_portrait">Portrait</string>
@@ -42,4 +40,10 @@
     <string name="fail_not_changed">Camera didn\'t change</string>
     <string name="phone_still_recording">Phone keeps recording</string>
     <string name="check_recording">Check the recording on the phone</string>
+    <string name="phone_battery">Phone %1$d%%</string>
+    <string name="previous_mode">Previous mode</string>
+    <string name="next_mode">Next mode</string>
+    <string name="zoom_label">Zoom %1$s</string>
+    <string name="timer_label_off">Timer off</string>
+    <string name="timer_label_on">Timer %1$d seconds</string>
 </resources>
