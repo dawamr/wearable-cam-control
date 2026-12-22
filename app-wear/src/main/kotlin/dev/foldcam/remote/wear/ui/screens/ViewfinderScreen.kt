@@ -84,7 +84,7 @@ fun ViewfinderScreen(
         TopStatus(view, onOpenScenes, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         val countdown = view.countdown
         if (countdown != null) {
-            val guard = rememberTapGuard(true)
+            val guard = rememberTapGuard(Unit, guardAppearance = true)
             Countdown(countdown) { guard { act(WatchAction.CancelCountdown) } }
         } else {
             BottomControls(view, act)

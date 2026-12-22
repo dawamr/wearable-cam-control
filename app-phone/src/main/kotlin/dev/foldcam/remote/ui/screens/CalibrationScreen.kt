@@ -41,7 +41,7 @@ import dev.foldcam.remote.ui.state.Posture
 import java.util.Locale
 
 private const val CAMERA_RATIO = 0.6f
-private const val CANVAS_HEIGHT = 0.6f
+private const val CANVAS_HEIGHT = 0.7f
 private val markerSize = 48.dp
 
 @Composable
@@ -73,7 +73,7 @@ fun CalibrationScreen(
                 }
             }
         }
-        CameraCanvas(calibration.markers, act)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CameraCanvas(calibration.markers, act) }
         calibration.markers.forEachIndexed { index, marker ->
             Text(
                 "%d  %s  %.2f · %.2f".format(Locale.ROOT, index + 1, marker.label(), marker.x, marker.y),
