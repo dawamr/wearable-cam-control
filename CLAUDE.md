@@ -4,7 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Planning only: there is no source code, Gradle project, or test suite yet, so there are no build, lint, or test commands. Add them here when the project is scaffolded. The PRD calls for Gradle Kotlin DSL with a version catalog, ktlint, detekt, JUnit + Turbine + MockK (Robolectric if needed), and GitHub Actions.
+M0 spike in progress. Only `:shared:protocol` is in the build so far; `:app-phone` and `:app-wear` wait for the Android SDK. The plan is `docs/superpowers/plans/2026-12-22-setup-dan-spike-m0.md`, the spec sits in `docs/superpowers/specs/`, and progress is tracked in Beads.
+
+```bash
+./scripts/gw :shared:protocol:test                                   # unit tests
+./scripts/gw :shared:protocol:test --tests '*FrameCodecTest'         # one test class
+./scripts/gw :shared:protocol:ktlintCheck :shared:protocol:detekt    # lint
+```
+
+`scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25).
 
 - `docs/PRD.md`: the product and architecture spec (draft v0.1).
 - `docs/artefact.html`: companion UI design recommendation, a self-contained page with mockups. Watch screen states are in the `STATES` object and app color tokens in the `TOKENS` array of its script. The CSS variables at the top style the document itself and are not app tokens.
