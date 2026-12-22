@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Rekomendasi UI Design FoldCam Remote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef1f2; --surface:#ffffff; --surface2:#e3e8ea; --ink:#141a1e; --muted:#5b686f;
+    --line:#d3dbde; --accent:#e84e12; --accent-soft:#ffe7dc; --teal:#0b8570; --teal-soft:#d8f0ea;
+    --amber:#9a6a00; --amber-soft:#fbeecd; --code:#1b2227;
+    --shadow:0 18px 44px rgba(20,30,36,.14);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0c0f12; --surface:#151b1f; --surface2:#1e262c; --ink:#edf2f3; --muted:#9fb0b7;
+      --line:#2a343b; --accent:#ff6a2b; --accent-soft:#3a2115; --teal:#2fc4a8; --teal-soft:#12332d;
+      --amber:#f2c14e; --amber-soft:#38300f; --code:#0a0d0f; --shadow:0 18px 44px rgba(0,0,0,.5); }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{animation:none!important;transition:none!important} }
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Plus Jakarta Sans",system-ui,sans-serif;line-height:1.55;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button{font:inherit;cursor:pointer;min-height:36px}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  .mono{font-family:"JetBrains Mono",monospace}
+
+  /* ---------- nav ---------- */
+  nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+  nav b{font-size:15px;margin-right:10px;white-space:nowrap}
+  nav b span{color:var(--accent)}
+  nav a{white-space:nowrap;text-decoration:none;font-size:13.5px;font-weight:600;color:var(--muted);padding:9px 12px;border-radius:99px}
+  nav a:hover{background:var(--surface2);color:var(--ink)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:52px 0 40px;display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
+  .hero h1{font-size:clamp(34px,5.4vw,56px);line-height:1.04;margin:0 0 16px;letter-spacing:-.02em;font-weight:800}
+  .hero h1 em{font-style:normal;color:var(--accent)}
+  .hero p.lead{font-size:17px;color:var(--muted);margin:0 0 22px;max-width:34em}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+  .chip{font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface)}
+  .chip.hot{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+  .verdict{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;font-size:14.5px}
+  .verdict b{display:block;margin-bottom:4px}
+  .hero-stage{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:0;min-height:380px}
+  .hero-stage .fold{width:min(430px,86%)}
+  .hero-watch{position:absolute;right:0;bottom:-6px;transform:rotate(4deg)}
+
+  /* ---------- sections ---------- */
+  section{padding:44px 0 8px}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+  .sec-head .no{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--accent);font-size:15px}
+  .sec-head h2{font-size:clamp(24px,3.4vw,32px);margin:0;letter-spacing:-.01em}
+  .sec-sub{color:var(--muted);max-width:46em;margin:0 0 26px;font-size:15.5px}
+  .tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;padding:3px 8px;border-radius:6px;vertical-align:2px}
+  .tag.mvp{background:var(--teal-soft);color:var(--teal)}
+  .tag.v2{background:var(--amber-soft);color:var(--amber)}
+
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .card h3{margin:0 0 8px;font-size:16.5px}
+  .card p{margin:0;color:var(--muted);font-size:14.5px}
+  .card .ic{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;margin-bottom:14px}
+  .card .ic svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  /* ---------- watch device ---------- */
+  .watch{width:308px;height:308px;border-radius:50%;background:#050708;position:relative;flex:none;
+    box-shadow:0 0 0 10px #232a2f,0 0 0 12px #3a454d,var(--shadow);color:#f2f5f6;overflow:hidden}
+  .watch.sm{width:216px;height:216px;box-shadow:0 0 0 8px #232a2f,0 0 0 10px #3a454d,var(--shadow)}
+  .watch .preview{position:absolute;inset:0}
+  .watch .preview svg{width:100%;height:100%;display:block}
+  .watch .scrim-t{position:absolute;top:0;left:0;right:0;height:64px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+  .watch .scrim-b{position:absolute;bottom:0;left:0;right:0;height:118px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+  .w-status{position:absolute;top:20px;left:0;right:0;display:flex;justify-content:center;gap:10px;align-items:center;font-size:12px;font-weight:700}
+  .w-status .pill{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.22);padding:4px 10px;border-radius:99px;display:flex;gap:6px;align-items:center}
+  .dot{width:7px;height:7px;border-radius:50%;background:#2fe08a;flex:none}
+  .dot.rec{background:#ff3b30;animation:blink 1.1s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .w-lens{position:absolute;bottom:104px;left:0;right:0;display:flex;justify-content:center;gap:6px}
+  .w-lens span{font-size:12px;font-weight:700;padding:5px 11px;border-radius:99px;background:rgba(0,0,0,.45);color:#cfd8dc}
+  .w-lens span.on{background:#fff;color:#111}
+  .w-controls{position:absolute;bottom:24px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:26px}
+  .w-side{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(20,26,30,.72);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800}
+  .w-side svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .shutter{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:transparent;display:grid;place-items:center;padding:0}
+  .shutter i{width:54px;height:54px;border-radius:50%;background:#fff;display:block;transition:transform .12s}
+  .shutter:active i{transform:scale(.86)}
+  .shutter.video i{background:#ff3b30;border-radius:16px}
+  .shutter.rec i{background:#ff3b30;border-radius:8px;width:30px;height:30px}
+  .w-center{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:34px}
+  .w-center .big{font-size:76px;font-weight:800;line-height:1;text-shadow:0 4px 24px rgba(0,0,0,.6)}
+  .w-center h4{margin:0 0 6px;font-size:19px}
+  .w-center p{margin:0;font-size:13px;color:#c7d2d8}
+  .w-btn{margin-top:16px;background:#ff5a1f;color:#fff;border:0;border-radius:99px;padding:11px 22px;font-weight:800;font-size:14px}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+  .flash.go{animation:flash .38s ease-out}
+  @keyframes flash{0%{opacity:.95}100%{opacity:0}}
+  .crown{position:absolute;right:-16px;top:96px;width:10px;height:52px;border-radius:5px;background:#39444c}
+
+  .proto{display:grid;grid-template-columns:auto 1fr;gap:40px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:34px}
+  .proto-stage{position:relative;padding-right:14px}
+  .state-btns{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+  .state-btns button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:9px 16px;font-weight:700;font-size:13.5px}
+  .state-btns button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .proto h3{margin:0 0 6px;font-size:20px}
+  .proto .desc{color:var(--muted);margin:0;font-size:15px;max-width:38em}
+  .spec-list{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:9px;font-size:14.5px}
+  .spec-list li{display:flex;gap:10px}
+  .spec-list li::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--accent);flex:none;margin-top:8px}
+  .spec-list b{white-space:nowrap}
+
+  /* ---------- phone device ---------- */
+  .phones{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  .phone-wrap{text-align:left}
+  .phone{width:100%;max-width:264px;margin:0 auto;aspect-ratio:9/19.2;background:#0b0f12;border-radius:36px;color:#eef3f4;
+    box-shadow:0 0 0 3px #2c353c,var(--shadow);overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .phone .notch{width:74px;height:20px;background:#0b0f12;border-radius:0 0 12px 12px;margin:0 auto;flex:none;position:relative;z-index:2}
+  .phone .scr{flex:1;padding:12px 18px 18px;display:flex;flex-direction:column;overflow:hidden}
+  .phone h4{margin:6px 0 4px;font-size:19px;line-height:1.2}
+  .phone .sub{font-size:12.5px;color:#93a5ad;margin:0 0 16px}
+  .phone .grow{flex:1}
+  .p-btn{background:#ff5a1f;color:#fff;border:0;border-radius:14px;padding:14px;font-weight:800;font-size:14.5px;width:100%}
+  .p-btn.ghost{background:#1c242a;color:#e8eff2;border:1px solid #2e3941}
+  .p-btn.danger{background:transparent;color:#ff7a6e;border:1px solid #5a2d28}
+  .perm{display:flex;gap:12px;align-items:flex-start;background:#151d22;border:1px solid #232e35;border-radius:14px;padding:13px;margin-bottom:10px}
+  .perm .box{width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;background:#12332d;color:#2fc4a8;font-weight:800;font-size:14px}
+  .perm .box.wait{background:#38300f;color:#f2c14e}
+  .perm b{font-size:13.5px;display:block}
+  .perm span{font-size:11.5px;color:#93a5ad;line-height:1.4;display:block}
+  .pair-code{font-family:"JetBrains Mono",monospace;font-size:34px;font-weight:700;letter-spacing:.14em;text-align:center;margin:14px 0 4px}
+  .found{display:flex;align-items:center;gap:12px;background:#151d22;border:1px solid #2fc4a8;border-radius:14px;padding:13px}
+  .found b{font-size:14px;display:block}.found span{font-size:11.5px;color:#93a5ad}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .stat{background:#151d22;border:1px solid #232e35;border-radius:14px;padding:12px}
+  .stat small{font-size:10.5px;color:#93a5ad;font-weight:700;letter-spacing:.05em;text-transform:uppercase;display:block}
+  .stat b{font-size:19px;font-family:"JetBrains Mono",monospace}
+  .stat em{font-style:normal;font-size:11px;color:#2fc4a8;font-weight:700}
+  .live-banner{display:flex;align-items:center;gap:9px;background:#12332d;border-radius:12px;padding:11px 13px;font-size:13px;font-weight:700;margin-bottom:14px}
+  .calib{position:relative;background:linear-gradient(160deg,#274b5c,#16262e 60%);border-radius:16px;aspect-ratio:3/4.1;overflow:hidden;margin-bottom:12px}
+  .calib svg{position:absolute;inset:0;width:100%;height:100%}
+  .marker{position:absolute;transform:translate(-50%,-50%);text-align:center}
+  .marker i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ff5a1f;color:#fff;font-weight:800;font-style:normal;font-size:13px;border:2.5px solid #fff;margin:0 auto}
+  .marker span{font-family:"JetBrains Mono",monospace;font-size:9.5px;background:rgba(0,0,0,.65);padding:2px 6px;border-radius:5px;display:inline-block;margin-top:3px}
+  .seg{display:flex;background:#151d22;border:1px solid #232e35;border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+  .seg span{flex:1;text-align:center;font-size:12px;font-weight:700;padding:8px 2px;border-radius:9px;color:#93a5ad}
+  .seg span.on{background:#ff5a1f;color:#fff}
+  .phone-cap{max-width:264px;margin:16px auto 0}
+  .phone-cap h3{margin:0 0 5px;font-size:16px}
+  .phone-cap p{margin:0;color:var(--muted);font-size:13.5px}
+
+  /* ---------- posture ---------- */
+  .postures{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .posture{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center}
+  .posture svg{width:100%;max-width:210px;height:auto}
+  .posture h3{margin:12px 0 5px;font-size:16px}
+  .posture p{margin:0;color:var(--muted);font-size:13.5px;text-align:left}
+  .posture .angle{font-family:"JetBrains Mono",monospace;color:var(--accent);font-weight:700;font-size:13px}
+
+  /* ---------- tokens ---------- */
+  .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .sw{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);text-align:left;padding:0;color:var(--ink)}
+  .sw .fill{height:64px}
+  .sw .meta{padding:11px 13px}
+  .sw b{font-size:13.5px;display:block}
+  .sw span{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted)}
+  .sw small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+  .type-row{display:flex;align-items:baseline;gap:18px;padding:13px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .type-row:last-child{border:0}
+  .type-row .spec{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted);min-width:170px}
+
+  /* ---------- tables ---------- */
+  .tbl{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .tbl .row{display:grid;grid-template-columns:1.1fr 1.6fr 1.3fr;gap:16px;padding:15px 20px;border-bottom:1px solid var(--line);font-size:14.5px;align-items:start}
+  .tbl .row:last-child{border:0}
+  .tbl .row.head{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--surface2)}
+  .tbl code{font-family:"JetBrains Mono",monospace;font-size:13px;background:var(--surface2);padding:2px 7px;border-radius:6px}
+  .tbl .muted{color:var(--muted)}
+
+  .do h3{color:var(--teal)} .dont h3{color:var(--accent)}
+  .do ul,.dont ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:14.5px;color:var(--muted)}
+  .do li,.dont li{display:flex;gap:10px}
+  .do li::before{content:"✓";color:var(--teal);font-weight:800}
+  .dont li::before{content:"✕";color:var(--accent);font-weight:800}
+
+  .road{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .road .card ul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;color:var(--muted)}
+  .road .card li{display:flex;gap:9px}
+  .road .card li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;margin-top:8px}
+
+  footer{margin-top:56px;border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:13.5px}
+  footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  @media (max-width:900px){
+    .hero{grid-template-columns:1fr;padding-top:36px}
+    .grid4{grid-template-columns:1fr 1fr}
+    .phones{grid-template-columns:1fr 1fr}
+    .proto{grid-template-columns:1fr;justify-items:center;padding:26px 20px}
+    .proto .proto-text{width:100%}
+    .swatches{grid-template-columns:1fr 1fr}
+    .postures,.road{grid-template-columns:1fr}
+    .posture svg{max-width:170px}
+  }
+  @media (max-width:560px){
+    nav a{padding:7px 8px;font-size:12.5px}
+    nav b{margin-right:2px;font-size:13.5px}
+    .grid4,.grid2{grid-template-columns:1fr}
+    .phones{grid-template-columns:1fr}
+    .watch{width:272px;height:272px}
+    .hero-watch .watch{width:196px;height:196px}
+    .tbl .row{grid-template-columns:1fr;gap:4px}
+    .tbl .row.head{display:none}
+    .type-row .spec{min-width:0}
+  }
+</style>
+</head>
+<body>
+
+<nav aria-label="Daftar isi">
+  <div class="wrap">
+    <b>FoldCam <span>Remote</span></b>
+    <a href="#prinsip">Prinsip</a><a href="#jam">UI Jam</a><a href="#hp">UI HP</a>
+    <a href="#postur">Postur Lipat</a><a href="#token">Token</a><a href="#interaksi">Interaksi</a><a href="#roadmap">Roadmap UI</a>
+  </div>
+</nav>
+
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <div>
+      <h1>Jam jadi <em>viewfinder</em>, HP jadi kamera.</h1>
+      <p class="lead">Rekomendasi UI design untuk FoldCam Remote — remote kamera bawaan Oppo Find N3 Fold dari Galaxy Watch 7. Semua mockup di halaman ini HTML + SVG, siap diterjemahkan ke Jetpack Compose (HP) dan Compose for Wear OS (jam).</p>
+      <div class="chips">
+        <span class="chip hot">Arah visual: “Kamera lapangan”</span>
+        <span class="chip">OLED hitam pekat di jam</span>
+        <span class="chip">Aksen oranye sinyal</span>
+        <span class="chip">Material 3, bukan tiruan One UI</span>
+      </div>
+      <div class="verdict">
+        <b>Keputusan desain utama</b>
+        Preview memenuhi layar jam (±70% area), shutter raksasa di tengah bawah, dan status koneksi selalu terbaca dalam sekali lirik. Di HP, UI-nya bukan kamera kedua — melainkan panel sesi: izin, pairing, kalibrasi, dan status streaming. Kamera yang bekerja tetap aplikasi bawaan Oppo.
+      </div>
+    </div>
+
+    <div class="hero-stage" aria-hidden="true">
+      <!-- Fold phone in flex posture, side-front SVG -->
+      <svg class="fold" viewBox="0 0 440 360" role="img" aria-label="Ilustrasi Oppo Find N3 Fold posisi flex seperti tripod">
+        <defs>
+          <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7fb6c9"/><stop offset=".55" stop-color="#cfe3d9"/><stop offset="1" stop-color="#5d7a52"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="205" cy="330" rx="165" ry="16" fill="rgba(0,0,0,.18)"/>
+        <!-- top half (screen facing viewer) -->
+        <g transform="rotate(-7 205 210)">
+          <rect x="95" y="28" width="220" height="196" rx="18" fill="#161c20"/>
+          <rect x="105" y="38" width="200" height="176" rx="11" fill="url(#scr)"/>
+          <circle cx="258" cy="86" r="17" fill="#f6d68a"/>
+          <path d="M105 168 L168 104 L216 150 L252 118 L305 172 L305 214 L105 214 Z" fill="#47634c"/>
+          <path d="M105 196 L305 196 L305 214 L105 214 Z" fill="#39523d"/>
+          <!-- grid -->
+          <g stroke="rgba(255,255,255,.4)" stroke-width="1">
+            <path d="M172 38 V214 M238 38 V214 M105 97 H305 M105 155 H305"/>
+          </g>
+          <!-- focus bracket -->
+          <g stroke="#ffb224" stroke-width="3" fill="none" stroke-linecap="round">
+            <path d="M188 108 h-12 v12 M222 108 h12 v12 M188 142 h-12 v-12 M222 142 h12 v-12"/>
+          </g>
+          <circle cx="205" cy="52" r="4" fill="#0b0f12"/>
+          <rect x="118" y="48" width="52" height="17" rx="8.5" fill="rgba(0,0,0,.45)"/>
+          <circle cx="129" cy="56.5" r="3.5" fill="#2fe08a"/>
+          <text x="137" y="60.5" font-family="JetBrains Mono,monospace" font-size="9.5" fill="#fff" font-weight="700">28fps</text>
+        </g>
+        <!-- hinge -->
+        <rect x="98" y="218" width="214" height="13" rx="6.5" fill="#2c353c" transform="rotate(-2 205 224)"/>
+        <!-- bottom half (base on table, controls) -->
+        <path d="M98 232 L312 232 L344 322 Q346 332 334 332 L76 332 Q64 332 68 320 Z" fill="#1c242a"/>
+        <path d="M110 244 L300 244 L322 318 L88 318 Z" fill="#11171c"/>
+        <g font-family="Plus Jakarta Sans,sans-serif" font-weight="700">
+          <circle cx="150" cy="282" r="15" fill="#232e35"/><text x="150" y="287" text-anchor="middle" font-size="11" fill="#c7d2d8">3s</text>
+          <circle cx="205" cy="282" r="21" fill="none" stroke="#fff" stroke-width="3.5"/><circle cx="205" cy="282" r="15" fill="#fff"/>
+          <circle cx="260" cy="282" r="15" fill="#232e35"/>
+          <path d="M253 282 a7 7 0 1 1 2 5 M251 278 v5 h5" stroke="#c7d2d8" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <text x="205" y="262" text-anchor="middle" font-size="10.5" fill="#93a5ad">FOTO · VIDEO · MASTER</text>
+        </g>
+      </svg>
+
+      <div class="hero-watch">
+        <div class="watch sm">
+          <div class="preview" data-scene></div>
+          <div class="scrim-t"></div><div class="scrim-b"></div>
+          <div class="w-status"><span class="pill"><span class="dot"></span>Wi-Fi · 28 fps</span></div>
+          <div class="w-controls" style="bottom:16px;gap:18px">
+            <span class="w-side" style="width:38px;height:38px;font-size:11px">3s</span>
+            <span class="shutter" style="width:58px;height:58px"><i style="width:43px;height:43px"></i></span>
+            <span class="w-side" style="width:38px;height:38px;font-size:11px">1×</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ 01 PRINSIP ============ -->
+  <section id="prinsip">
+    <div class="sec-head"><span class="no">01</span><h2>Prinsip desain</h2></div>
+    <p class="sec-sub">Empat aturan yang mengikat semua layar. Kalau ada fitur baru yang melanggar salah satunya, fitur itu yang mengalah — bukan prinsipnya.</p>
+    <div class="grid4">
+      <article class="card">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div>
+        <h3>Preview adalah UI-nya</h3>
+        <p>Di jam, gambar kamera memenuhi layar. Kontrol melayang di atasnya dengan scrim gelap, bukan panel yang memotong preview jadi kecil.</p>
+      </article>
+      <article class="card">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg></div>
+        <h3>Satu aksi utama</h3>
+        <p>Tiap layar punya satu tombol dominan: shutter di jam, “Mulai sesi” di HP. Aksi lain lebih kecil, lebih redup, dan tidak berebut perhatian.</p>
+      </article>
+      <article class="card">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg></div>
+        <h3>Status terbaca sekilas</h3>
+        <p>Transport (Wi-Fi/Bluetooth), fps, postur lipatan, dan sisa baterai selalu tampil sebagai pill kecil. Pengguna tidak perlu membuka menu untuk tahu sesi sehat atau tidak.</p>
+      </article>
+      <article class="card">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>Jujur soal izin</h3>
+        <p>Accessibility dan screen capture dijelaskan dengan bahasa manusia sebelum diminta: untuk apa, dan bahwa semua data lokal tanpa cloud. Ini nilai jual versi open source-nya.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 02 UI JAM ============ -->
+  <section id="jam">
+    <div class="sec-head"><span class="no">02</span><h2>UI jam — viewfinder utama</h2><span class="tag mvp">MVP v0.1</span></div>
+    <p class="sec-sub">Layar terpenting di seluruh produk. Coba ganti state-nya, dan tap shutter-nya — mockup ini hidup. Target sentuh minimum 48dp, shutter 72dp agar tetap kena saat tangan berkeringat atau memakai sarung tangan tipis.</p>
+
+    <div class="proto">
+      <div class="proto-stage">
+        <div class="watch" id="watch">
+          <div class="preview" data-scene></div>
+          <div class="scrim-t"></div><div class="scrim-b"></div>
+          <div id="watchLayer"></div>
+          <div class="flash" id="flash"></div>
+        </div>
+        <div class="crown" aria-hidden="true"></div>
+      </div>
+      <div class="proto-text">
+        <h3 id="stateTitle">Siap memotret</h3>
+        <p class="desc" id="stateDesc"></p>
+        <div class="state-btns" role="tablist" aria-label="Pilih state layar jam">
+          <button data-state="ready" class="on">Siap foto</button>
+          <button data-state="countdown">Hitung mundur</button>
+          <button data-state="recording">Merekam video</button>
+          <button data-state="disconnected">Terputus</button>
+        </div>
+        <ul class="spec-list" id="stateSpecs"></ul>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:14px">
+      <article class="card">
+        <h3>Anatomi layar viewfinder</h3>
+        <p style="margin-bottom:12px">Tiga zona tetap, tidak pernah berpindah posisi antar-state supaya memori otot terbentuk:</p>
+        <ul class="spec-list" style="margin-top:0">
+          <li><b>Atas</b><span>Pill status: titik hijau = streaming sehat, teks transport + fps. Berubah merah hanya saat REC.</span></li>
+          <li><b>Tengah</b><span>Preview + grid sepertiga + bracket fokus. Tap untuk fokus <span class="tag v2">v0.2</span>, tanpa tombol tambahan.</span></li>
+          <li><b>Bawah</b><span>Timer (kiri) · shutter (tengah) · ganti kamera/mode (kanan). Preset lensa 0.6×/1×/3× melayang di atasnya <span class="tag v2">v0.2</span>.</span></li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Kenapa bukan meniru Camera Controller Samsung?</h3>
+        <p>Karena aplikasi ini mengendalikan kamera bawaan Oppo, bukan kamera sendiri. UI jam sengaja tidak menampilkan kontrol yang tidak bisa dijamin (ISO, shutter speed, mode Hasselblad) — yang ditampilkan hanya yang benar-benar bisa dieksekusi lewat kalibrasi: shutter, timer, rekam, dan nanti mode/zoom preset. Kejujuran kontrol = kepercayaan pengguna open source.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 03 UI HP ============ -->
+  <section id="hp">
+    <div class="sec-head"><span class="no">03</span><h2>UI HP — panel sesi</h2><span class="tag mvp">MVP v0.1</span></div>
+    <p class="sec-sub">Empat layar inti di N3 Fold. Alurnya linear: izin → pairing → sesi aktif → kalibrasi. Tidak ada tab bar; navigasi mengikuti state machine sesi (<span class="mono">Disconnected → Connecting → Streaming → Recording</span>), persis seperti arsitekturnya.</p>
+
+    <div class="phones">
+      <!-- Onboarding -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="notch"></div><div class="scr">
+          <h4>Dua izin, dijelaskan dulu</h4>
+          <p class="sub">FoldCam tidak mengirim apa pun ke internet. Semua berjalan lokal antara HP dan jam kamu.</p>
+          <div class="perm"><div class="box">✓</div><div><b>Screen capture</b><span>Preview layar kamera Oppo di-stream ke jam. Pilih “Entire screen” saat diminta.</span></div></div>
+          <div class="perm"><div class="box wait">!</div><div><b>Accessibility</b><span>Menekan tombol shutter &amp; mode di aplikasi kamera bawaan, sesuai titik kalibrasi kamu.</span></div></div>
+          <div class="perm"><div class="box wait">!</div><div><b>Notifikasi sesi</b><span>Menjaga sesi tetap hidup saat ColorOS membersihkan background.</span></div></div>
+          <div class="grow"></div>
+          <button class="p-btn">Aktifkan izin berikutnya</button>
+          <p class="sub" style="text-align:center;margin:12px 0 0">Langkah 1 dari 3 · bisa diulang kapan saja</p>
+        </div></div>
+        <div class="phone-cap"><h3>A. Onboarding izin</h3><p>Satu izin per langkah, dengan alasan sebelum tombol. Status ✓/! terbaca tanpa warna saja (ikon + teks).</p></div>
+      </div>
+
+      <!-- Pairing -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="notch"></div><div class="scr">
+          <h4>Pasangkan jam</h4>
+          <p class="sub">Buka FoldCam di Galaxy Watch 7, lalu cocokkan kode ini.</p>
+          <div class="pair-code">482&nbsp;913</div>
+          <p class="sub" style="text-align:center">Kode berlaku 2 menit · token disimpan lokal</p>
+          <div class="found">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2fc4a8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M9 3.5 10 6M15 3.5 14 6M9 20.5 10 18M15 20.5 14 18M12 9v3l2 1.5"/></svg>
+            <div><b>Galaxy Watch 7</b><span>Ditemukan via Bluetooth · sinyal kuat</span></div>
+          </div>
+          <div class="grow"></div>
+          <button class="p-btn">Pasangkan</button>
+          <button class="p-btn ghost" style="margin-top:10px">Cari ulang</button>
+        </div></div>
+        <div class="phone-cap"><h3>B. Pairing token</h3><p>Kode 6 digit besar (mono, spasi di tengah) — mudah dibaca dari jarak lengan. Tanpa akun, tanpa cloud.</p></div>
+      </div>
+
+      <!-- Session -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="notch"></div><div class="scr">
+          <h4>Sesi aktif</h4>
+          <p class="sub">Galaxy Watch 7 terhubung · profil kalibrasi “Flex”</p>
+          <div class="live-banner"><span class="dot"></span>Streaming preview ke jam</div>
+          <div class="stat-grid">
+            <div class="stat"><small>Transport</small><b>Wi-Fi</b> <em>utama</em></div>
+            <div class="stat"><small>Preview</small><b>28</b> <em>fps</em></div>
+            <div class="stat"><small>Latency</small><b>~120</b> <em>ms</em></div>
+            <div class="stat"><small>Postur</small><b>Flex</b> <em>104°</em></div>
+          </div>
+          <div class="perm" style="margin-bottom:0"><div class="box">✓</div><div><b>Kamera bawaan Oppo siap</b><span>Mode &amp; kualitas Hasselblad tetap dari aplikasi Oppo.</span></div></div>
+          <div class="grow"></div>
+          <button class="p-btn">Buka kamera Oppo</button>
+          <button class="p-btn danger" style="margin-top:10px">Akhiri sesi</button>
+        </div></div>
+        <div class="phone-cap"><h3>C. Sesi aktif</h3><p>Angka mono besar untuk fps/latency — ini panel instrumen, bukan halaman marketing. Fallback Bluetooth ditandai jelas saat terjadi.</p></div>
+      </div>
+
+      <!-- Calibration -->
+      <div class="phone-wrap">
+        <div class="phone"><div class="notch"></div><div class="scr">
+          <h4>Kalibrasi titik sentuh</h4>
+          <p class="sub">Geser penanda ke posisi tombol di aplikasi kamera Oppo.</p>
+          <div class="seg"><span>Tertutup</span><span class="on">Flex</span><span>Terbuka</span></div>
+          <div class="calib">
+            <svg viewBox="0 0 200 273" preserveAspectRatio="none" aria-hidden="true">
+              <circle cx="152" cy="52" r="15" fill="#f6d68a" opacity=".9"/>
+              <path d="M0 180 L62 108 L108 156 L142 122 L200 182 L200 273 L0 273 Z" fill="#2c4a3a"/>
+              <g stroke="rgba(255,255,255,.35)"><path d="M67 0 V273 M133 0 V273 M0 91 H200 M0 182 H200"/></g>
+              <rect x="0" y="228" width="200" height="45" fill="rgba(0,0,0,.55)"/>
+            </svg>
+            <div class="marker" style="left:50%;top:91%"><i>1</i><span>0.50 · 0.91</span></div>
+            <div class="marker" style="left:82%;top:91%"><i>2</i><span>0.82 · 0.91</span></div>
+            <div class="marker" style="left:50%;top:80%"><i>3</i><span>0.50 · 0.80</span></div>
+          </div>
+          <p class="sub" style="margin-bottom:12px">1 Shutter · 2 Ganti kamera · 3 Zoom preset. Koordinat ternormalisasi 0–1, tersimpan per postur.</p>
+          <button class="p-btn">Simpan profil Flex</button>
+        </div></div>
+        <div class="phone-cap"><h3>D. Kalibrasi</h3><p>Penanda bernomor + koordinat mono membuat laporan bug dari pengguna lain bisa direproduksi persis. Segmented control postur <span class="tag v2">per postur v0.2</span>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 POSTUR ============ -->
+  <section id="postur">
+    <div class="sec-head"><span class="no">04</span><h2>Adaptasi postur lipatan</h2></div>
+    <p class="sec-sub">Pembeda khusus foldable. Hinge angle menentukan profil kalibrasi dan crop preview di jam secara otomatis — pengguna tidak memilih apa pun saat memotret.</p>
+    <div class="postures">
+      <article class="posture">
+        <svg viewBox="0 0 220 150" aria-hidden="true">
+          <ellipse cx="110" cy="138" rx="70" ry="7" fill="rgba(0,0,0,.15)"/>
+          <rect x="82" y="14" width="56" height="118" rx="12" fill="#161c20"/>
+          <rect x="88" y="21" width="44" height="104" rx="7" fill="#274b5c"/>
+          <circle cx="110" cy="52" r="11" fill="#f6d68a"/><path d="M88 104 L104 76 L118 94 L132 80 L132 125 L88 125Z" fill="#39523d"/>
+          <circle cx="110" cy="118" r="7" fill="none" stroke="#fff" stroke-width="2.5"/>
+        </svg>
+        <div class="angle">0° – 30°</div><h3>Tertutup</h3>
+        <p>Cover screen jadi viewfinder. Crop preview jam mengikuti rasio cover screen; kalibrasi profil “Tertutup”. Cocok untuk selfie kamera belakang sambil memegang HP.</p>
+      </article>
+      <article class="posture">
+        <svg viewBox="0 0 220 150" aria-hidden="true">
+          <ellipse cx="110" cy="138" rx="84" ry="7" fill="rgba(0,0,0,.15)"/>
+          <g transform="rotate(-8 110 86)"><rect x="62" y="12" width="96" height="78" rx="11" fill="#161c20"/>
+          <rect x="68" y="18" width="84" height="66" rx="7" fill="#7fb6c9"/>
+          <circle cx="128" cy="38" r="9" fill="#f6d68a"/><path d="M68 66 L94 42 L114 58 L130 46 L152 68 L152 84 L68 84Z" fill="#47634c"/></g>
+          <path d="M62 92 L158 92 L178 132 L42 132Z" fill="#1c242a"/>
+          <circle cx="110" cy="114" r="10" fill="none" stroke="#fff" stroke-width="3"/><circle cx="110" cy="114" r="6.5" fill="#fff"/>
+        </svg>
+        <div class="angle">70° – 130°</div><h3>Flex / tent — mode utama</h3>
+        <p>HP berdiri sendiri sebagai tripod, kontrol kamera Oppo di separuh bawah. Jam jadi viewfinder + remote penuh. Ini postur default yang dioptimalkan di MVP.</p>
+      </article>
+      <article class="posture">
+        <svg viewBox="0 0 220 150" aria-hidden="true">
+          <ellipse cx="110" cy="138" rx="92" ry="7" fill="rgba(0,0,0,.15)"/>
+          <rect x="38" y="22" width="144" height="106" rx="13" fill="#161c20"/>
+          <rect x="45" y="29" width="130" height="92" rx="8" fill="#7fb6c9"/>
+          <path d="M110 29 V121" stroke="rgba(0,0,0,.35)" stroke-width="2"/>
+          <circle cx="142" cy="52" r="11" fill="#f6d68a"/><path d="M45 96 L82 58 L110 84 L134 64 L175 98 L175 121 L45 121Z" fill="#47634c"/>
+          <circle cx="110" cy="106" r="8" fill="none" stroke="#fff" stroke-width="2.5"/>
+        </svg>
+        <div class="angle">150° – 180°</div><h3>Terbuka penuh</h3>
+        <p>Layar dalam lebar: preview di jam di-crop tengah (center-crop) agar tidak gepeng. Profil kalibrasi “Terbuka” terpisah karena layout tombol Oppo berubah.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 05 TOKEN ============ -->
+  <section id="token">
+    <div class="sec-head"><span class="no">05</span><h2>Design token</h2></div>
+    <p class="sec-sub">Satu sumber kebenaran untuk kedua aplikasi — simpan sebagai konstanta di modul <span class="mono">:shared:protocol</span> / tema bersama, bukan disalin manual. Klik swatch untuk menyalin hex.</p>
+    <div class="swatches" id="swatches"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Tipografi</h3>
+        <div class="type-row"><span class="spec">Display / countdown</span><span style="font-size:34px;font-weight:800">3 · 2 · 1</span></div>
+        <div class="type-row"><span class="spec">Judul layar HP — 22sp Bold</span><span style="font-size:22px;font-weight:700">Sesi aktif</span></div>
+        <div class="type-row"><span class="spec">Body — 15sp Regular</span><span style="font-size:15px">Preview berjalan lewat Wi-Fi</span></div>
+        <div class="type-row"><span class="spec">Angka instrumen — Mono</span><span class="mono" style="font-size:17px;font-weight:700">28 fps · ~120 ms</span></div>
+        <div class="type-row"><span class="spec">Label pill jam — 12sp Bold</span><span style="font-size:12px;font-weight:700">WI-FI · TERHUBUNG</span></div>
+        <p style="margin-top:14px">Font sistem Android (Roboto Flex / Google Sans di Wear OS) — tanpa font custom agar APK kecil dan render teks jam tetap ringan. Mono hanya untuk angka &amp; kode.</p>
+      </div>
+      <div class="card">
+        <h3>Ukuran &amp; bentuk</h3>
+        <ul class="spec-list" style="margin-top:4px">
+          <li><b>Shutter jam</b><span>72dp, ring putih 4dp — elemen terbesar di seluruh produk.</span></li>
+          <li><b>Tombol samping jam</b><span>48dp lingkaran, latar hitam 70% + border putih 25%.</span></li>
+          <li><b>Target sentuh HP</b><span>Minimum 48dp; tombol utama 56dp tinggi, radius 16dp.</span></li>
+          <li><b>Radius kartu HP</b><span>16dp; pill status 999dp; tidak ada sudut tajam kecuali bracket fokus.</span></li>
+          <li><b>Spacing</b><span>Kelipatan 4dp: 8 / 12 / 16 / 24. Padding layar HP 20dp.</span></li>
+          <li><b>Safe area jam</b><span>Konten penting di dalam lingkaran aman 82% diameter; teks tidak menyentuh tepi lengkung.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 06 INTERAKSI ============ -->
+  <section id="interaksi">
+    <div class="sec-head"><span class="no">06</span><h2>Interaksi, haptik &amp; state</h2></div>
+    <p class="sec-sub">Karena mata pengguna menatap subjek — bukan jam — setiap aksi penting dikonfirmasi lewat getaran dan bunyi, bukan hanya visual.</p>
+    <div class="tbl" role="table" aria-label="Tabel interaksi">
+      <div class="row head"><span>Gestur / aksi</span><span>Hasil</span><span>Umpan balik</span></div>
+      <div class="row"><span><b>Tap shutter</b> (jam)</span><span>Foto diambil lewat titik kalibrasi shutter</span><span class="muted">Flash putih 380ms + haptik “klik” pendek; preview membeku sesaat</span></div>
+      <div class="row"><span><b>Tap timer 3s</b> lalu shutter</span><span>Hitung mundur besar di tengah preview</span><span class="muted">Haptik tiap detik, getaran panjang di “1”, bunyi shutter HP tetap terdengar</span></div>
+      <div class="row"><span><b>Geser kiri/kanan</b> di preview</span><span>Ganti Foto ↔ Video</span><span class="muted">Shutter berubah putih → merah; haptik detent halus</span></div>
+      <div class="row"><span><b>Putar crown</b> <span class="tag v2">v0.2</span></span><span>Zoom preset 0.6× → 1× → 3× (snap, bukan kontinu)</span><span class="muted">Haptik per preset; label lensa membesar sesaat</span></div>
+      <div class="row"><span><b>Tap preview</b> <span class="tag v2">v0.2</span></span><span>Tap-to-focus di titik ternormalisasi</span><span class="muted">Bracket kuning muncul di titik tap, memudar 1,2 detik</span></div>
+      <div class="row"><span><b>Koneksi putus</b></span><span>Preview terakhir membeku + overlay “Terputus”</span><span class="muted">Haptik ganda; reconnect otomatis, tombol manual sebagai cadangan</span></div>
+      <div class="row"><span><b>Ambient mode</b> (layar jam redup)</span><span>Preview berhenti, hanya status + shutter outline</span><span class="muted">Hemat baterai; bangun kembali dengan tap / angkat pergelangan</span></div>
+    </div>
+
+    <div class="grid2" style="margin-top:14px">
+      <article class="card do"><h3>Lakukan</h3><ul>
+        <li>Preview selalu full-bleed; kontrol melayang dengan scrim.</li>
+        <li>Satu warna aksen (oranye) untuk aksi; merah hanya untuk REC.</li>
+        <li>Tampilkan transport aktif apa adanya, termasuk saat fallback Bluetooth.</li>
+        <li>State kosong/putus selalu punya satu tombol pemulihan yang jelas.</li>
+      </ul></article>
+      <article class="card dont"><h3>Hindari</h3><ul>
+        <li>Meniru UI kamera Samsung/Oppo — ini remote, bukan kamera kedua.</li>
+        <li>Slider zoom kontinu di jam; preset snap lebih jujur &amp; cepat.</li>
+        <li>Teks kecil di tepi lengkung layar jam.</li>
+        <li>Animasi dekoratif di hot path preview — frame tidak menunggu UI.</li>
+      </ul></article>
+    </div>
+  </section>
+
+  <!-- ============ 07 ROADMAP + MAPPING ============ -->
+  <section id="roadmap">
+    <div class="sec-head"><span class="no">07</span><h2>Roadmap UI &amp; pemetaan komponen</h2></div>
+    <p class="sec-sub">Selaras dengan tahapan PRD. Setiap elemen mockup di halaman ini sudah diberi label MVP / v0.2 agar tidak ada scope creep diam-diam.</p>
+    <div class="road">
+      <article class="card"><h3><span class="tag mvp">MVP v0.1</span></h3><ul>
+        <li>Viewfinder jam: preview, shutter, timer, rekam</li>
+        <li>Onboarding izin 3 langkah + pairing token</li>
+        <li>Panel sesi HP: transport, fps, latency, postur</li>
+        <li>Kalibrasi dasar satu profil (Flex)</li>
+        <li>State terputus + reconnect otomatis</li>
+      </ul></article>
+      <article class="card"><h3><span class="tag v2">v0.2</span></h3><ul>
+        <li>Preset lensa 0.6×/1×/3× + rotary crown</li>
+        <li>Tap-to-focus &amp; ganti mode dari jam</li>
+        <li>Kalibrasi per postur (Tertutup/Flex/Terbuka)</li>
+        <li>Tile Wear OS: mulai sesi satu tap</li>
+        <li>Burst foto grup + indikator thumbnail terakhir</li>
+      </ul></article>
+      <article class="card"><h3>v1.0</h3><ul>
+        <li>Dokumentasi desain di repo (token + screenshot)</li>
+        <li>Profil kalibrasi komunitas per perangkat</li>
+        <li>Tema terang HP mengikuti sistem</li>
+        <li>Aksesibilitas: TalkBack HP, kontras AA terverifikasi</li>
+      </ul></article>
+    </div>
+
+    <div class="tbl" style="margin-top:14px" role="table" aria-label="Pemetaan komponen ke Compose">
+      <div class="row head"><span>Komponen desain</span><span>Implementasi</span><span>Catatan</span></div>
+      <div class="row"><span><b>Viewfinder + shutter</b></span><span><code>SurfaceView</code> decoder + overlay <code>Box</code> Compose for Wear OS</span><span class="muted">Frame tidak melewati Compose; overlay hanya membaca StateFlow status</span></div>
+      <div class="row"><span><b>Pill status</b></span><span>Komponen bersama <code>StatusPill</code> di kedua aplikasi</span><span class="muted">Satu definisi warna/ikon dari token bersama</span></div>
+      <div class="row"><span><b>Panel sesi HP</b></span><span>Material 3 <code>Card</code> + <code>StatTile</code> custom</span><span class="muted">Angka mono; update 1×/detik, bukan per frame</span></div>
+      <div class="row"><span><b>Kalibrasi</b></span><span><code>Canvas</code> + <code>detectDragGestures</code>, koordinat 0–1</span><span class="muted">Disimpan di DataStore per postur</span></div>
+      <div class="row"><span><b>Onboarding izin</b></span><span>Pager 3 langkah + deep link Settings</span><span class="muted">Cek ulang status izin tiap <code>onResume</code></span></div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>FoldCam Remote — rekomendasi UI design, pendamping PRD draft v0.1.</span>
+    <span class="mono">HTML + SVG · tanpa aset gambar eksternal</span>
+  </div>
+</footer>
+
+<script>
+/* Preview scene injected into every [data-scene] (hero watch + prototype) */
+var scene =
+ '<svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+ '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">' +
+ '<stop offset="0" stop-color="#6fa8bf"/><stop offset=".6" stop-color="#cfe0d2"/><stop offset="1" stop-color="#7d9a68"/></linearGradient></defs>' +
+ '<rect width="300" height="300" fill="url(#sky)"/>' +
+ '<circle cx="228" cy="70" r="24" fill="#f6d68a"/>' +
+ '<path d="M0 196 L78 116 L140 172 L196 128 L300 200 L300 300 L0 300Z" fill="#47634c"/>' +
+ '<path d="M0 240 L300 226 L300 300 L0 300Z" fill="#39523d"/>' +
+ '<g fill="#1d2b21"><circle cx="118" cy="216" r="9"/><path d="M106 268 q2-34 12-36 q10 2 12 36Z"/>' +
+ '<circle cx="156" cy="210" r="10"/><path d="M143 268 q2-38 13-40 q11 2 13 40Z"/>' +
+ '<circle cx="192" cy="218" r="8"/><path d="M181 268 q2-32 11-34 q9 2 11 34Z"/></g>' +
+ '<g stroke="rgba(255,255,255,.35)"><path d="M100 0V300M200 0V300M0 100H300M0 200H300"/></g>' +
+ '<g stroke="#ffb224" stroke-width="3" fill="none" stroke-linecap="round">' +
+ '<path d="M138 178h-13v13M175 178h13v13M138 222h-13v-13M175 222h13v-13"/></g></svg>';
+document.querySelectorAll('[data-scene]').forEach(function(el){ el.innerHTML = scene; });
+
+var STATES = {
+  ready: {
+    title: 'Siap memotret',
+    desc: 'State default. Preview full-bleed, pill status di atas, shutter 72dp di tengah bawah. Tap shutter untuk melihat umpan balik flash-nya.',
+    specs: [['Shutter','72dp, ring putih 4dp — target terbesar di jam'],
+            ['Timer','Chip “3s” di kiri; tap untuk siklus Mati → 3 → 5 → 10 detik'],
+            ['Mode','Chip kanan mengganti Foto/Video; geser preview juga bisa'],
+            ['Status','Titik hijau + “Wi-Fi · 28 fps”, berubah saat fallback Bluetooth']],
+    html:
+     '<div class="w-status"><span class="pill"><span class="dot"></span>Wi-Fi · 28 fps</span></div>' +
+     '<div class="w-lens"><span>0.6×</span><span class="on">1×</span><span>3×</span></div>' +
+     '<div class="w-controls">' +
+       '<button class="w-side" aria-label="Timer 3 detik">3s</button>' +
+       '<button class="shutter" id="shutterBtn" aria-label="Ambil foto"><i></i></button>' +
+       '<button class="w-side" aria-label="Ganti ke video"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 10.5 21 7v10l-6-3.5"/></svg></button>' +
+     '</div>'
+  },
+  countdown: {
+    title: 'Hitung mundur timer',
+    desc: 'Angka raksasa di tengah preview agar terbaca dari jarak foto grup, tanpa menutupi subjek sepenuhnya. Tap di mana saja untuk membatalkan.',
+    specs: [['Angka','76sp Bold, bayangan lembut, berganti tiap detik'],
+            ['Haptik','Getaran pendek tiap detik, panjang di detik terakhir'],
+            ['Batal','Tap layar / tombol back jam — tanpa dialog konfirmasi'],
+            ['Subjek','Preview tetap hidup di belakang angka']],
+    html:
+     '<div class="w-status"><span class="pill"><span class="dot"></span>Timer aktif</span></div>' +
+     '<div class="w-center"><div><div class="big">3</div><p>Tap untuk batal</p></div></div>'
+  },
+  recording: {
+    title: 'Merekam video',
+    desc: 'Satu-satunya state yang memakai merah. Durasi berjalan di pill atas; shutter berubah jadi tombol stop persegi — bentuk, bukan hanya warna, yang membedakan.',
+    specs: [['Indikator','Titik merah berkedip + durasi mono 00:42'],
+            ['Stop','Shutter jadi persegi merah 30dp di dalam ring'],
+            ['Kunci','Timer & ganti kamera nonaktif selama merekam'],
+            ['Baterai','Peringatan halus bila baterai HP < 20%']],
+    html:
+     '<div class="w-status"><span class="pill"><span class="dot rec"></span><span class="mono">REC 00:42</span></span></div>' +
+     '<div class="w-controls">' +
+       '<span class="w-side" style="opacity:.35">3s</span>' +
+       '<button class="shutter rec" aria-label="Berhenti merekam"><i></i></button>' +
+       '<span class="w-side" style="opacity:.35">1×</span>' +
+     '</div>'
+  },
+  disconnected: {
+    title: 'Koneksi terputus',
+    desc: 'Preview terakhir membeku dan diredupkan — pengguna tahu persis gambar itu sudah tidak live. Reconnect berjalan otomatis; tombol manual hanya cadangan.',
+    specs: [['Preview','Frame terakhir, diredupkan 55%, tanpa grid'],
+            ['Pesan','Sebab singkat: “Wi-Fi terputus, mencoba Bluetooth…”'],
+            ['Aksi','Satu tombol oranye “Hubungkan lagi”'],
+            ['Haptik','Getaran ganda saat putus, sekali saat tersambung lagi']],
+    html:
+     '<div style="position:absolute;inset:0;background:rgba(5,8,10,.62)"></div>' +
+     '<div class="w-center"><div>' +
+       '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ffb224" stroke-width="2" stroke-linecap="round" style="margin-bottom:8px"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="#ffb224"/><path d="M3 3l18 18" stroke="#ff6a2b"/></svg>' +
+       '<h4>Terputus</h4><p>Wi-Fi terputus.<br>Mencoba Bluetooth…</p>' +
+       '<button class="w-btn">Hubungkan lagi</button>' +
+     '</div></div>'
+  }
+};
+
+var layer = document.getElementById('watchLayer');
+var titleEl = document.getElementById('stateTitle');
+var descEl = document.getElementById('stateDesc');
+var specsEl = document.getElementById('stateSpecs');
+var flash = document.getElementById('flash');
+
+function setState(name){
+  var s = STATES[name];
+  layer.innerHTML = s.html;
+  titleEl.textContent = s.title;
+  descEl.textContent = s.desc;
+  specsEl.innerHTML = s.specs.map(function(p){
+    return '<li><b>' + p[0] + '</b><span>' + p[1] + '</span></li>';
+  }).join('');
+  document.querySelectorAll('.state-btns button').forEach(function(b){
+    b.classList.toggle('on', b.dataset.state === name);
+  });
+  var sh = document.getElementById('shutterBtn');
+  if (sh) sh.addEventListener('click', function(){
+    flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    if (navigator.vibrate) navigator.vibrate(18);
+  });
+}
+document.querySelectorAll('.state-btns button').forEach(function(b){
+  b.addEventListener('click', function(){ setState(b.dataset.state); });
+});
+setState('ready');
+
+/* Design tokens */
+var TOKENS = [
+  ['Signal Orange','#FF5A1F','Aksi utama, shutter aktif, penanda kalibrasi'],
+  ['OLED Black','#050708','Latar jam — piksel mati, hemat baterai'],
+  ['Panel','#151D22','Kartu & permukaan di UI HP mode gelap'],
+  ['Live Green','#2FE08A','Status streaming sehat, izin terpenuhi'],
+  ['REC Red','#FF3B30','Hanya merekam & berhenti — tidak untuk error'],
+  ['Focus Amber','#FFB224','Bracket fokus & peringatan non-kritis'],
+  ['Text Primary','#EEF3F4','Teks utama di atas latar gelap'],
+  ['Text Muted','#93A5AD','Teks sekunder, label, keterangan']
+];
+var sw = document.getElementById('swatches');
+sw.innerHTML = TOKENS.map(function(t){
+  return '<button class="sw" data-hex="' + t[1] + '" aria-label="Salin ' + t[1] + '">' +
+    '<div class="fill" style="background:' + t[1] + '"></div>' +
+    '<div class="meta"><b>' + t[0] + '</b><span>' + t[1] + '</span><small>' + t[2] + '</small></div></button>';
+}).join('');
+sw.querySelectorAll('.sw').forEach(function(b){
+  b.addEventListener('click', function(){
+    var hex = b.dataset.hex, label = b.querySelector('span');
+    function done(){ label.textContent = 'Tersalin ✓'; setTimeout(function(){ label.textContent = hex; }, 1400); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(hex).then(done, done);
+    } else done();
+  });
+});
+</script>
+</body>
+</html>
