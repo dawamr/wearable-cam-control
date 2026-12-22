@@ -58,8 +58,7 @@ private fun Title(text: String) =
     Text(text, color = FoldColors.Text, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold), textAlign = TextAlign.Center)
 
 @Composable
-private fun Body(text: String) =
-    Text(text, color = FoldColors.Muted, style = TextStyle(fontSize = 12.sp), textAlign = TextAlign.Center)
+private fun Body(text: String) = Text(text, color = FoldColors.Muted, style = TextStyle(fontSize = 12.sp), textAlign = TextAlign.Center)
 
 @Composable
 private fun ActionButton(

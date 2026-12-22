@@ -13,6 +13,10 @@ M0 spike in progress. App code lives in the `spike` packages and is meant to be 
 ./scripts/gw :shared:protocol:ktlintCheck :shared:protocol:detekt    # lint
 ```
 
+The launcher of both apps is the v0.1 UI (`ui` packages) running on fake data; the working preview and shutter are still the `spike` activities (`am start -n dev.foldcam.remote/.spike.SpikeActivity`, watch: `.wear.spike.ViewfinderActivity`). Open any UI state with `--es scene <name>` on `.ui.MainActivity` (watch: `.wear.ui.MainActivity`). `:shared:design` holds colors and sizes. Lint everything with `./scripts/gw ktlintCheck detekt --max-workers=1 --no-parallel` (parallel ktlint workers crashed with SIGSEGV); spike code is excluded.
+
+v0.1 targets two phones: Oppo Find N3 and Meizu 20 Infinity (Flyme camera, shutter must be touched rather than clicked, and the app must be allowed to run in the background).
+
 `scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25). `local.properties` (not committed) holds `sdk.dir` and `foldcam.spikeToken`.
 
 Install with `adb -s <serial> install -r app-wear/build/outputs/apk/debug/app-wear-debug.apk` (phone: `app-phone/...`). Use the Homebrew `adb` rather than `installDebug`, so the adb server does not change version and drop the wireless watch.

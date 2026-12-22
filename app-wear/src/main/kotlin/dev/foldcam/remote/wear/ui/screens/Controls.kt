@@ -44,7 +44,13 @@ fun Pill(
     dot: Color?,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.widthIn(max = 150.dp).clip(CircleShape).background(Scrim).padding(horizontal = 10.dp, vertical = 3.dp)) {
+    Box(
+        modifier
+            .widthIn(max = 150.dp)
+            .clip(CircleShape)
+            .background(Scrim)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+    ) {
         Text(
             text,
             color = dot ?: FoldColors.Text,
@@ -110,6 +116,28 @@ fun SideButton(
     }
 }
 
+/** Chip kecil dengan target sentuh tetap 48dp. */
+@Composable
+fun LensChip(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .size(FoldDimens.SideButton)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(32.dp).clip(CircleShape).background(Scrim), contentAlignment = Alignment.Center) {
+            Text(text, style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold), maxLines = 1, color = FoldColors.Text)
+        }
+    }
+}
+
 @Composable
 fun FocusBracket(
     at: Offset,
@@ -120,7 +148,9 @@ fun FocusBracket(
         drawRect(
             FoldColors.Amber,
             topLeft = Offset(at.x - half, at.y - half),
-            size = androidx.compose.ui.geometry.Size(half * 2, half * 2),
+            size =
+                androidx.compose.ui.geometry
+                    .Size(half * 2, half * 2),
             style = Stroke(2.dp.toPx()),
         )
     }

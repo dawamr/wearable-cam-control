@@ -168,11 +168,11 @@ private fun BottomControls(
             },
         )
     Box(Modifier.fillMaxSize()) {
-        SideButton(
+        LensChip(
             view.lens,
             !recording,
             { act(WatchAction.NextLens) },
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp),
         )
         SideButton(
             timer,
@@ -228,7 +228,7 @@ private fun ShotOverlay(shot: ShotFeedback?) {
                 )
             null -> return
         }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().padding(top = 62.dp), contentAlignment = Alignment.TopCenter) {
         Pill(message, if (shot == ShotFeedback.Taken) null else FoldColors.Amber)
     }
 }

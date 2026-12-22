@@ -42,22 +42,27 @@ private fun reduceReady(
     action: WatchAction,
 ): WatchUiState {
     val view = state.view
-    val busy = view.recordingSeconds != null || view.countdown != null
-    val next =
-        when (action) {
-            WatchAction.Shutter -> view.shutter()
-            WatchAction.CancelCountdown -> view.copy(countdown = null)
-            WatchAction.Tick -> view.tick()
-            WatchAction.CycleTimer -> if (busy) view else view.copy(timer = TimerSetting.entries.after(view.timer))
-            WatchAction.NextMode -> if (busy) view else view.copy(mode = view.modes.after(view.mode))
-            WatchAction.PreviousMode -> if (busy) view else view.copy(mode = view.modes.asReversed().after(view.mode))
-            WatchAction.NextLens -> if (busy) view else view.copy(lens = view.lenses.after(view.lens))
-            WatchAction.ClearShot -> view.copy(shot = null)
-            WatchAction.LinkLost ->
-                return WatchUiState.Disconnected(view.copy(countdown = null, recordingSeconds = null, shot = null))
-            else -> view
-        }
-    return WatchUiState.Ready(next)
+    return when (action) {
+        WatchAction.LinkLost ->
+            WatchUiState.Disconnected(view.copy(countdown = null, recordingSeconds = null, shot = null))
+        WatchAction.Shutter -> WatchUiState.Ready(view.shutter())
+        WatchAction.CancelCountdown -> WatchUiState.Ready(view.copy(countdown = null))
+        WatchAction.Tick -> WatchUiState.Ready(view.tick())
+        WatchAction.ClearShot -> WatchUiState.Ready(view.copy(shot = null))
+        else -> WatchUiState.Ready(view.setting(action))
+    }
+}
+
+/** Pengaturan terkunci selama hitung mundur dan merekam. */
+private fun Viewfinder.setting(action: WatchAction): Viewfinder {
+    if (recordingSeconds != null || countdown != null) return this
+    return when (action) {
+        WatchAction.CycleTimer -> copy(timer = TimerSetting.entries.after(timer))
+        WatchAction.NextMode -> copy(mode = modes.after(mode))
+        WatchAction.PreviousMode -> copy(mode = modes.asReversed().after(mode))
+        WatchAction.NextLens -> copy(lens = lenses.after(lens))
+        else -> this
+    }
 }
 
 private fun <T> List<T>.after(item: T): T = this[(indexOf(item) + 1) % size]

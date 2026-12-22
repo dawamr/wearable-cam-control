@@ -33,3 +33,15 @@ dependencies {
     api(platform(libs.compose.bom))
     api(libs.compose.ui)
 }
+
+// Kode spike akan dibuang, jadi tidak dilint.
+ktlint {
+    filter { exclude { "/spike/" in it.file.invariantSeparatorsPath } }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt.yml"))
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach { exclude("**/spike/**") }
