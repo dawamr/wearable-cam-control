@@ -2,34 +2,44 @@
 
 2026-12-22. Desain: `docs/superpowers/specs/2026-12-22-wiring-stage3-4-design.md`.
 
-**Uji terima di perangkat belum dijalankan.** Meizu terkunci dan jam tidak tersambung lewat adb saat tahap ini dikerjakan.
-
 ## Pemeriksaan tanpa perangkat
 
-`testDebugUnitTest :shared:protocol:test assembleDebug ktlintCheck detekt lintDebug` lulus: 257 tes, 0 gagal.
+`testDebugUnitTest :shared:protocol:test assembleDebug ktlintCheck detekt lintDebug` lulus sesudah perbaikan hasil review.
 
 ## Uji terima (Meizu 20 Infinity + SM-L300)
 
+Jam dibaca sebagai teks (`uiautomator dump` di jam, tanpa tangkapan layar preview); satu pembacaan makan sekitar 3 detik, jadi waktu di bawah 3 detik tidak bisa diukur lebih halus.
+
 | Syarat "Selesai bila" | Hasil |
 |---|---|
-| Timer 3 detik: hitung mundur lalu satu foto; batal tidak memotret | Belum diuji |
-| 10 kali mulai–stop rekam dari jam menghasilkan 10 video; durasi jam selisih ≤1 detik | Belum diuji |
-| Rekaman yang dimulai atau dihentikan di HP terlihat di jam ≤2 detik | Belum diuji |
-| Ganti Foto/Video/Portrait 10 kali dari jam tanpa gagal; ganti di HP terlihat ≤2 detik | Belum diuji |
-| Zoom 0,5/1/2 dari jam; Portrait hanya yang tersedia | Belum diuji |
+| Timer 3 detik: hitung mundur lalu satu foto; batal tidak memotret | Lulus: 1 foto, berkas muncul 4,6 detik sesudah ketuk; batal 0 foto |
+| 10 kali mulai–stop rekam dari jam menghasilkan 10 video; durasi jam selisih ≤1 detik | 10 video (6,1–7,5 detik), lulus. Selisih durasi tidak terukur sehalus 1 detik: pada detik 30 dan 60 jam menampilkan 30 dan 60 |
+| Rekaman yang dimulai atau dihentikan di HP terlihat di jam ≤2 detik | Terlihat pada pembacaan pertama (≤2,7 detik termasuk waktu baca) |
+| Ganti Foto/Video/Portrait 10 kali dari jam tanpa gagal; ganti di HP terlihat ≤2 detik | Dari jam 10/10. Ganti dari HP belum diuji |
+| Zoom 0,5/1/2 dari jam; Portrait hanya yang tersedia | 6/6 pada build sebelum perbaikan review. Belum diulang sesudahnya; Portrait belum diuji. Lihat "Zoom chips" |
 | Bluetooth dan Wi-Fi jam mati saat merekam: HP tetap merekam; sesudah tersambung bisa dihentikan | Belum diuji |
-| Rekaman 6 menit tanpa disentuh | Belum diuji |
-| Kamera ditutup: jam menyebutnya ≤2 detik (`foldcam-37q`) | Belum diuji |
+| Rekaman 6 menit tanpa disentuh | Belum diuji: dua percobaan terhenti karena jam tersentuh dan dicas |
+| Kamera ditutup: jam menyebutnya ≤2 detik (`foldcam-37q`) | Lulus: pesan ada pada pembacaan pertama (2,8 detik termasuk waktu baca) |
 | Kalibrasi: shutter jam memotret lewat titik itu; dihapus, kembali otomatis | Belum diuji |
-| 10 tap shutter, 10 foto | Belum diuji |
-| Preview ≥20 fps (Wi-Fi) dan ≥10 fps (Bluetooth) selagi kamera dibaca | Belum diuji |
-| Layar jam baru (`countdown`, `recording`, `camera-closed`, `other-mode`, `disconnected-recording`) tidak terpotong di layar bundar | Belum dilihat di jam |
+| 10 tap shutter, 10 foto | Lulus: 10/10 |
+| Preview ≥20 fps (Wi-Fi) dan ≥10 fps (Bluetooth) selagi kamera dibaca | Wi-Fi 19–31 fps pada hampir semua pembacaan (14 sesaat sesudah aplikasi jam dibuka; 0 bila layar HP diam). Bluetooth belum diuji |
+| Layar jam baru tidak terpotong di layar bundar | Lulus; pesan di atas preview digeser ke atas karena menutup chip zoom |
 
-Yang khusus perlu diperhatikan saat diuji:
+## Ditemukan di perangkat dan diperbaiki
 
-- Apakah judul mode dan chip zoom Flyme menerima sentuhan dari layanan (yang diperiksa baru sentuhan adb).
-- Apakah `riv_video_pause`/`riv_video_snap` tetap terlihat saat zoom diseret selagi merekam. Bila hilang, jam akan sebentar mengira tidak merekam.
+- **Semua mode terbaca "Lain".** Akar mode Flyme (`camera_video_root` dan sejenisnya) adalah view "tidak penting", yang tidak dikirim ke layanan tanpa `flagIncludeNotImportantViews`. Foto dan rekam dari jam selalu ditolak. Tes lama lulus karena memakai dump penuh. Sesudah diperbaiki, mode terbaca benar.
+- **Aplikasi HP crash (22:50).** Callback encoder video berjalan selagi `codec.stop()` dipanggil dari thread lain (kode tahap 1). Sesi putus dan harus dimulai ulang. Diperbaiki dengan `StopGate`; pemicu yang membuat video ditutup tidak tercatat di log.
+
+## Perbaikan hasil review di perangkat
+
+| Temuan | Yang terlihat di perangkat |
+|---|---|
+| C1: jam bisa mengira tidak merekam | Tirai notifikasi di atas kamera: jam menahan `REC 00:06` dengan "Buka kamera di HP", rekaman jalan terus. Zoom diseret 12 detik: REC tetap. Kasus tombol rekam tersembunyi belum terbukti terjadi |
+| I1: ketuk ganda Stop memulai rekaman baru | Tiga kali ketuk ganda (jeda 0,3/0,6/0,9 detik): tidak ada rekaman baru. Tidak bisa dipastikan ketukan kedua jatuh di dalam jeda penjaga |
+| I2: tekanan jalan sesudah dilaporkan gagal | Tidak terpicu; hanya tes |
+| I3: aksesibilitas mati dan kalibrasi punya pesan sendiri | Hanya adegan data palsu; belum dengan layanan sungguh dimatikan |
+| I4: ketukan bisa mengenai jendela di atas kamera | Ketukan normal (shutter, rekam, mode) tidak ditolak keliru. Penolakan saat tertutup belum diuji |
 
 ## Zoom chips
 
-Belum diselidiki: Meizu terkunci. Yang sudah diketahui: pada pembacaan pertama sesudah kamera dibuka hanya `bx_zoom_second` yang ada. Jam hanya menampilkan lensa yang benar-benar terbaca.
+Sesudah kamera Flyme diam sekitar 1 menit, panel zoom menyusut menjadi chip terpilih saja (`1x`). Selama 15 detik pertama sesudah dibuka, sesudah ganti mode, dan sesudah kembali dari home, ketiganya ada. Jam hanya menampilkan lensa yang terbaca, jadi dalam keadaan menyusut chip tampil tetapi tidak bisa ditekan (`bd`: lihat issue zoom chips). Apa yang memunculkannya lagi belum pasti: satu ketukan di preview tidak langsung memunculkan, dan pengamatan sesudahnya tercampur dengan HP yang sedang dipakai.
