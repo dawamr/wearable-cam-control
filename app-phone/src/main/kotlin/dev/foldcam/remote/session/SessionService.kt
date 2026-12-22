@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 import kotlin.concurrent.thread
 
@@ -106,10 +105,16 @@ class SessionService : Service() {
             Log.i(TAG, "jam diam 4,5 detik, preview diputus")
             screen.drop()
         }
+        val camera = AccessibilityCameraPort()
         val server =
-            ControlServer(doors::wifiHost, ::batteryPercent, CommandLedger(), onDead = dropSilent) {
-                runBlocking { CameraController.pressShutter() }
-            }
+            ControlServer(
+                doors::wifiHost,
+                ::batteryPercent,
+                CommandLedger(),
+                camera = camera::read,
+                onDead = dropSilent,
+                run = CameraCommands(camera)::run,
+            )
         doors.start(screen::serve, server::serve)
         links = doors
         control = server

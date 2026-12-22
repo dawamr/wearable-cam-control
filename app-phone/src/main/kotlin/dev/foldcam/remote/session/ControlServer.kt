@@ -14,10 +14,13 @@ import kotlin.concurrent.thread
 
 private const val STATUS_MS = 10_000L
 private const val BYE_TIMEOUT_MS = 500L
+private const val WATCHER_STOP_MS = 1_000L
 
 data class Heartbeat(
     val intervalMs: Long = 1_500,
     val deadMs: Long = 4_500,
+    /** Selang membaca layar kamera selama jam tersambung. */
+    val cameraMs: Long = 500,
 )
 
 /** Sisi HP kanal kontrol, sama untuk TCP dan RFCOMM. */
@@ -25,9 +28,10 @@ class ControlServer(
     private val host: () -> String?,
     private val battery: () -> Int,
     private val ledger: CommandLedger,
+    private val camera: () -> ControlMessage.Camera,
     private val heartbeat: Heartbeat = Heartbeat(),
     private val onDead: () -> Unit = {},
-    private val press: () -> String?,
+    private val run: (ControlMessage.Command) -> String?,
 ) {
     private val live = CopyOnWriteArrayList<ControlClient>()
 
@@ -43,6 +47,9 @@ class ControlServer(
         val mine = latest.incrementAndGet()
         client.send(ControlMessage.Welcome(host()))
         client.send(status())
+        val seen = camera()
+        client.send(seen)
+        val watcher = CameraWatcher(client, seen).also { it.start() }
         val pulse = Pulse(client).also { it.start() }
         live += client
         try {
@@ -57,6 +64,7 @@ class ControlServer(
             if (!pulse.dead) throw e
         } finally {
             pulse.interrupt()
+            watcher.stopReading()
             live -= client
             if (pulse.dead && latest.get() == mine) onDead()
         }
@@ -77,13 +85,45 @@ class ControlServer(
 
     private fun reply(message: ControlMessage): ControlMessage? =
         when (message) {
-            is ControlMessage.Shutter -> {
-                val failure = ledger.runOnce(message.id, press)
+            is ControlMessage.Command -> {
+                val failure = ledger.runOnce(message.id) { run(message) }
                 if (failure == null) ControlMessage.CommandOk(message.id) else ControlMessage.CommandFailed(message.id, failure)
             }
             is ControlMessage.Ping -> ControlMessage.Pong(message.sentAtMs)
             else -> null
         }
+
+    /** Mengirim keadaan kamera tiap kali berubah; di thread sendiri supaya bacaan lambat tidak menahan detak. */
+    private inner class CameraWatcher(
+        private val client: ControlClient,
+        private var sent: ControlMessage.Camera,
+    ) : Thread("foldcam-camera") {
+        init {
+            isDaemon = true
+        }
+
+        fun stopReading() {
+            interrupt()
+            join(WATCHER_STOP_MS)
+        }
+
+        override fun run() {
+            try {
+                while (!isInterrupted) {
+                    sleep(heartbeat.cameraMs)
+                    val now = camera()
+                    if (now != sent) {
+                        client.send(now)
+                        sent = now
+                    }
+                }
+            } catch (_: InterruptedException) {
+                // Sambungan selesai.
+            } catch (_: IOException) {
+                // Jam menutup sambungan; pembaca yang membereskannya.
+            }
+        }
+    }
 
     /** Mengirim detak dan status, dan menutup sambungan yang diam terlalu lama. */
     private inner class Pulse(
