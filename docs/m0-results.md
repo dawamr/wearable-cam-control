@@ -39,3 +39,5 @@ Status: uji perangkat berjalan (22 Desember 2026).
 - Flyme membekukan proses FoldCam (`cgroup.freeze` = 1) saat kamera di depan, padahal foreground service berjalan: tidak ada frame terkirim, tap shutter tidak dijalankan.
 - Jam crash saat mengulang sambungan (`AvcDecoder.release` di thread yang sudah di-interrupt); sudah diperbaiki.
 
+- Setelah FoldCam diizinkan berjalan di latar (setelan baterai), proses tidak dibekukan lagi. Preview Wi-Fi 89 detik: rata-rata 15,9 fps terkirim, terendah 13, tanpa pembekuan setelah tap. Layar HP sendiri hanya menghasilkan sekitar 14-15 frame/detik di sebagian besar waktu, jadi syarat ≥20 fps tidak tercapai dalam uji ini.
+- Shutter lewat node `com.flyme.bxcamera:id/shutter_button`: 5 tap berjarak 6 detik, hanya 3 foto (tap ke-1, 3, 5) walau jam menampilkan "Terpotret" untuk klik yang berhasil. Sebabnya belum diselidiki. Foto disimpan di `DCIM/`.
