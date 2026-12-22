@@ -43,7 +43,7 @@ internal class WifiProbe(
     ) {
         var better: WatchLink? = null
         var taken = false
-        // HP memutus video Bluetooth begitu video Wi-Fi tersambung, jadi putus selama ini ditunda.
+        // HP memutus video Bluetooth begitu video Wi-Fi tersambung, jadi putusnya video selama ini ditunda.
         live.probing = true
         try {
             withContext(io) { better = upgrade(live.phone, host) }
@@ -57,6 +57,6 @@ internal class WifiProbe(
             live.probing = false
             if (!taken) better?.close()
         }
-        if (!taken && live.lost) dead(live)
+        if (!taken && live.videoLost) dead(live)
     }
 }

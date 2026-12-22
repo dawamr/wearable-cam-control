@@ -23,7 +23,11 @@ interface WatchLink : Closeable {
 
         fun fps(value: Int)
 
+        /** Kontrol putus. */
         fun lost()
+
+        /** Aliran video berakhir; HP juga melakukan ini pada video Bluetooth saat video Wi-Fi tersambung. */
+        fun videoLost()
     }
 
     fun start(events: Events)
@@ -45,7 +49,7 @@ class AndroidWatchLink(
     override fun start(events: WatchLink.Events) {
         val profile = if (transport == TransportKind.WIFI) VideoProfile.WIFI else VideoProfile.BLUETOOTH
         receiver =
-            VideoReceiver(link.video, profile, events::fps) { events.lost() }
+            VideoReceiver(link.video, profile, events::fps) { events.videoLost() }
                 .also { it.setSurface(surface) }
         thread(name = "foldcam-control") {
             try {

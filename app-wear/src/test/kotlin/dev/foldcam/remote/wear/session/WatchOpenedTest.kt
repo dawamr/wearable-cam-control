@@ -74,4 +74,13 @@ class WatchOpenedTest {
 
         assertTrue(saved.isEmpty())
     }
+
+    @Test
+    fun theOfferSaysWhetherAPhoneIsAlreadyPaired() {
+        assertEquals(false, offer(pairOffer).hasPhone)
+
+        saved += PhoneId("BB", "Find N3", "w1", key)
+
+        assertEquals(true, offer(pairOffer).hasPhone)
+    }
 }

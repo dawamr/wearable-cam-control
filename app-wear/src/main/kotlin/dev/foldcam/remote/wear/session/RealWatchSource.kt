@@ -40,8 +40,13 @@ class RealWatchSource(
     override val state: StateFlow<WatchUiState> = current
     private var live: Live? = null
     private var surface: Surface? = null
-    private val pairing = PairingStep(scope, io)
     private val opener = Opener(scope, io, open, ::settle)
+    private val pairing =
+        PairingStep(scope, io) {
+            // Tawaran batal atau gagal: kembali ke HP yang sudah dipasangkan, tanpa mencari tawaran lagi.
+            apply(WatchAction.Reconnect)
+            opener.attempt(lookForPairing = false)
+        }
     private val probe =
         WifiProbe(scope, io, upgrade, { (current.value as? WatchUiState.Ready)?.view?.shot is ShotFeedback.Pending }, ::attach)
     private val retry =
@@ -100,7 +105,7 @@ class RealWatchSource(
                         apply(WatchAction.LinkLost)
                     }
                 }
-            WatchAction.CancelPairing -> pairing.cancel()
+            WatchAction.CancelPairing -> pairing.decline()
             else -> Unit
         }
     }
@@ -172,10 +177,6 @@ class RealWatchSource(
         problem: LinkProblem,
     ) {
         if (live !== source) return
-        if (source.probing && problem == LinkProblem.LINK_LOST) {
-            source.lost = true
-            return
-        }
         close()
         apply(if (problem == LinkProblem.LINK_LOST) WatchAction.LinkLost else WatchAction.LinkEnded(problem))
         retry.again(sessionEnded = problem == LinkProblem.SESSION_ENDED)
@@ -213,6 +214,11 @@ class RealWatchSource(
         override fun fps(value: Int) = onMain { apply(WatchAction.Stats(fps = value)) }
 
         override fun lost() = onMain { ended(source, LinkProblem.LINK_LOST) }
+
+        override fun videoLost() =
+            onMain {
+                if (source.probing) source.videoLost = true else ended(source, LinkProblem.LINK_LOST)
+            }
     }
 }
 

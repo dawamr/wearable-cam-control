@@ -29,9 +29,9 @@ internal class Live(
     /** Alamat Wi-Fi HP terbaru, dari pesan status. */
     var host = link.host
 
-    /** Uji Wi-Fi sedang berjalan; putus selama itu hanya dicatat di [lost]. */
+    /** Uji Wi-Fi sedang berjalan; video yang putus selama itu hanya dicatat di [videoLost]. */
     var probing = false
-    var lost = false
+    var videoLost = false
 
     private var silence: Job? = null
     private val pings =

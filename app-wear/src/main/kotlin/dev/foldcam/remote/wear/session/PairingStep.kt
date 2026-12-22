@@ -10,6 +10,8 @@ import java.io.IOException
 internal class PairingStep(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
+    /** Dipanggil bila tawaran tidak jadi padahal jam sudah punya HP. */
+    private val backToPhone: () -> Unit,
 ) {
     private var offer: WatchOpened.Offer? = null
     val active get() = offer != null
@@ -35,7 +37,15 @@ internal class PairingStep(
             if (offer !== asked) return@launch
             offer = null
             done(stored)
+            if (!stored && asked.hasPhone) backToPhone()
         }
+    }
+
+    /** Pengguna menolak tawaran. */
+    fun decline() {
+        val declined = offer ?: return
+        cancel()
+        if (declined.hasPhone) backToPhone()
     }
 
     fun cancel() {

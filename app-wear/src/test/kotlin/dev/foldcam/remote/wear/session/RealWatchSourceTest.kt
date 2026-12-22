@@ -24,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RealWatchSourceTest {
@@ -440,7 +441,7 @@ class RealWatchSourceTest {
     fun bluetoothVideoCutByThePhoneDuringTheProbeIsNotADisconnect() =
         runTest {
             onBluetooth()
-            wifiAnswers(before = { links.first().events.lost() })
+            wifiAnswers(before = { links.first().events.videoLost() })
             val source = source()
 
             alive(30_000)
@@ -454,13 +455,94 @@ class RealWatchSourceTest {
         runTest {
             onBluetooth()
             upgrade = {
-                links.first().events.lost()
+                links.first().events.videoLost()
                 null
             }
             val source = source()
 
             alive(30_000)
             runCurrent()
+
+            assertEquals(LinkProblem.LINK_LOST, source.lost.problem)
+        }
+
+    /** io yang bisa ditahan, supaya uji Wi-Fi tetap "sedang berjalan". */
+    private class HeldDispatcher(
+        private val real: CoroutineDispatcher,
+    ) : CoroutineDispatcher() {
+        private var held: MutableList<Pair<CoroutineContext, Runnable>>? = null
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            held?.add(context to block) ?: real.dispatch(context, block)
+        }
+
+        fun hold() {
+            held = mutableListOf()
+        }
+
+        fun release() {
+            val waiting = held.orEmpty()
+            held = null
+            waiting.forEach { (context, block) -> real.dispatch(context, block) }
+        }
+    }
+
+    /** Sumber lewat Bluetooth dengan uji Wi-Fi yang sedang berjalan sampai [HeldDispatcher.release]. */
+    private fun TestScope.probing(): Pair<RealWatchSource, HeldDispatcher> {
+        onBluetooth()
+        val io = HeldDispatcher(StandardTestDispatcher(testScheduler))
+        val source = source(io)
+        runCurrent()
+        alive(28_500)
+        io.hold()
+        advanceTimeBy(1_501)
+        return source to io
+    }
+
+    @Test
+    fun controlLostDuringAProbeIsADisconnectAtOnce() =
+        runTest {
+            val (source, _) = probing()
+
+            links.single().events.lost()
+            runCurrent()
+
+            assertEquals(LinkProblem.LINK_LOST, source.lost.problem)
+        }
+
+    @Test
+    fun silenceDuringAProbeIsADisconnectAtOnce() =
+        runTest {
+            val (source, _) = probing()
+
+            advanceTimeBy(4_500)
+
+            assertEquals(LinkProblem.LINK_LOST, source.lost.problem)
+        }
+
+    @Test
+    fun videoCutDuringAProbeWaitsForTheProbe() =
+        runTest {
+            val (source, io) = probing()
+
+            links.single().events.videoLost()
+            runCurrent()
+            assertTrue(source.state.value is WatchUiState.Ready)
+            io.release()
+            runCurrent()
+
+            assertEquals(LinkProblem.LINK_LOST, source.lost.problem)
+        }
+
+    @Test
+    fun videoCutOutsideAProbeIsADisconnect() =
+        runTest {
+            val source = source()
+
+            links.single().events.videoLost()
 
             assertEquals(LinkProblem.LINK_LOST, source.lost.problem)
         }
@@ -517,7 +599,40 @@ class RealWatchSourceTest {
     private fun offer(
         confirm: () -> Unit = {},
         cancel: () -> Unit = {},
-    ): () -> WatchOpened = { WatchOpened.Offer("482913", confirm, cancel) }
+        hasPhone: Boolean = false,
+    ): () -> WatchOpened = { WatchOpened.Offer("482913", confirm, cancel, hasPhone) }
+
+    @Test
+    fun cancellingAnOfferGoesBackToThePhoneAlreadyPaired() =
+        runTest {
+            answer = offer(cancel = { answer = null }, hasPhone = true)
+            val source = source()
+            answer = null
+
+            source.dispatch(WatchAction.CancelPairing)
+
+            assertTrue(source.state.value is WatchUiState.Ready)
+            assertEquals(listOf(true, false), opens)
+        }
+
+    @Test
+    fun aRejectedOfferGoesBackToThePhoneAlreadyPaired() =
+        runTest {
+            answer =
+                offer(
+                    confirm = {
+                        answer = null
+                        throw IOException("Pemasangan dibatalkan")
+                    },
+                    hasPhone = true,
+                )
+            val source = source()
+
+            source.dispatch(WatchAction.ConfirmPairing)
+
+            assertTrue(source.state.value is WatchUiState.Ready)
+            assertEquals(listOf(true, false), opens)
+        }
 
     @Test
     fun offerShowsTheCodeAndConfirmConnects() =

@@ -16,6 +16,8 @@ sealed interface WatchOpened {
         val code: String,
         val confirm: () -> Unit,
         val cancel: () -> Unit,
+        /** Jam sudah punya HP terpasang untuk dituju bila tawaran ini tidak jadi. */
+        val hasPhone: Boolean = false,
     ) : WatchOpened
 
     data object NotPaired : WatchOpened
@@ -34,6 +36,7 @@ fun Opened.toWatch(registry: PhoneRegistry): WatchOpened =
                     client.close()
                 },
                 cancel = client::close,
+                hasPhone = registry.all().isNotEmpty(),
             )
         Opened.NotPaired -> WatchOpened.NotPaired
     }
