@@ -11,16 +11,21 @@ import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.os.BatteryManager
 import android.os.IBinder
+import dagger.hilt.android.AndroidEntryPoint
 import dev.foldcam.remote.BuildConfig
 import dev.foldcam.remote.R
 import dev.foldcam.remote.camera.CameraController
 import dev.foldcam.remote.transport.CommandLedger
 import kotlinx.coroutines.runBlocking
+import javax.inject.Inject
 import kotlin.concurrent.thread
 
 /** Memegang berbagi layar dan server selama sesi. */
+@AndroidEntryPoint
 class SessionService : Service() {
-    private val manager = SessionRuntime.manager
+    @Inject
+    lateinit var manager: SessionManager
+
     private var share: ScreenShare? = null
     private var links: PhoneLinks? = null
     private var rate: Thread? = null

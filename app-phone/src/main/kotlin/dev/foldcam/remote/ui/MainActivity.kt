@@ -28,12 +28,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.AndroidEntryPoint
 import dev.foldcam.remote.BuildConfig
 import dev.foldcam.remote.design.FoldColors
 import dev.foldcam.remote.session.Permissions
 import dev.foldcam.remote.session.PhoneEffects
 import dev.foldcam.remote.session.RealPhoneSource
-import dev.foldcam.remote.session.SessionRuntime
+import dev.foldcam.remote.session.SessionManager
 import dev.foldcam.remote.session.SessionService
 import dev.foldcam.remote.ui.screens.CalibrationScreen
 import dev.foldcam.remote.ui.screens.OnboardingScreen
@@ -49,6 +50,7 @@ import dev.foldcam.remote.ui.state.PhoneSource
 import dev.foldcam.remote.ui.state.PhoneUiState
 import dev.foldcam.remote.ui.state.Step
 import dev.foldcam.remote.ui.state.phoneScenes
+import javax.inject.Inject
 
 class PhoneViewModel : ViewModel() {
     private var source: PhoneSource? = null
@@ -57,10 +59,11 @@ class PhoneViewModel : ViewModel() {
     fun source(
         scene: String?,
         foldable: Boolean,
+        sessions: SessionManager,
     ): PhoneSource =
         source ?: (
             phoneScenes(foldable)[scene]?.let { FakePhoneSource(viewModelScope, it) }
-                ?: RealPhoneSource(viewModelScope, SessionRuntime.manager.state, foldable)
+                ?: RealPhoneSource(viewModelScope, sessions.state, foldable)
         ).also { source = it }
 
     fun open(state: PhoneUiState) {
@@ -68,9 +71,13 @@ class PhoneViewModel : ViewModel() {
     }
 }
 
+@AndroidEntryPoint
 class MainActivity :
     ComponentActivity(),
     PhoneEffects {
+    @Inject
+    lateinit var sessions: SessionManager
+
     private val permissions by lazy { Permissions(this, ::readPermissions) }
     private var real: RealPhoneSource? = null
     private val consent =
@@ -119,13 +126,13 @@ class MainActivity :
         val foldable = packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
         // Peluncur izin harus terdaftar sebelum Activity dimulai.
         permissions.hashCode()
-        real = model.source(scene, foldable) as? RealPhoneSource
+        real = model.source(scene, foldable, sessions) as? RealPhoneSource
         real?.effects = this
         setContent {
             FoldCamTheme {
                 var picking by remember { mutableStateOf(false) }
                 var generation by remember { mutableStateOf(0) }
-                val source = remember(generation) { model.source(scene, foldable) }
+                val source = remember(generation) { model.source(scene, foldable, sessions) }
                 val state by source.state.collectAsStateWithLifecycle()
                 Box(Modifier.fillMaxSize().background(FoldColors.Black)) {
                     if (picking) {

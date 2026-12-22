@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
 }
 
 val spikeToken: String =
@@ -64,6 +66,11 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    // Hilt 2.61 belum membawa pembaca metadata Kotlin 2.5.
+    ksp(libs.kotlin.metadata)
+    annotationProcessor(libs.kotlin.metadata)
     testImplementation(libs.junit4)
     testImplementation(libs.coroutines.test)
 }
