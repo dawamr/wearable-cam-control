@@ -18,16 +18,31 @@ private fun findShutter(
         it.isVisibleToUser && profile.isShutter(it.viewIdResourceName, it.text, it.contentDescription)
     }
 
+/** Menjalankan [block] hanya bila kamera yang dikenal ada di depan. */
+private fun AccessibilityService.onCamera(
+    onResult: (String?) -> Unit,
+    block: (AccessibilityNodeInfo, CameraProfile) -> Unit,
+) {
+    val root = freshRoot()
+    val profile = profileFor(root?.packageName)
+    if (root == null || profile == null) {
+        onResult(FailureReason.CAMERA_NOT_FOREGROUND)
+    } else {
+        block(root, profile)
+    }
+}
+
 /**
  * Membaca dan menekan kamera bawaan. Tidak membaca isi layar dan tidak menekan apa pun bila jendela
  * aktif bukan kamera bawaan yang dikenal.
  */
 class ShutterService : AccessibilityService() {
-    private val main = Handler(Looper.getMainLooper())
+    /** Antrean tekanan. */
+    internal val main = Handler(Looper.getMainLooper())
 
     // Bacaan layar di thread sendiri: kamera yang macet tidak menahan main thread dan antrean tekanan.
     private val screenThread = HandlerThread("foldcam-screen")
-    private val reader by lazy { Handler(screenThread.apply { start() }.looper) }
+    internal val reader by lazy { Handler(screenThread.apply { start() }.looper) }
 
     private val overlay by lazy { KeepAwakeOverlay(this) }
 
@@ -63,14 +78,6 @@ class ShutterService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit
-
-    internal fun postRead(work: () -> Unit) {
-        reader.post(work)
-    }
-
-    internal fun postPress(work: () -> Unit) {
-        main.post(work)
-    }
 
     internal fun read(): ControlMessage.Camera {
         val root = freshRoot()
@@ -115,20 +122,6 @@ class ShutterService : AccessibilityService() {
             !wanted() -> Unit
             node == null -> onResult(FailureReason.NOT_FOUND)
             else -> press(node, profile, main, onResult)
-        }
-    }
-
-    /** Hanya bila kamera yang dikenal ada di depan. */
-    private fun onCamera(
-        onResult: (String?) -> Unit,
-        block: (AccessibilityNodeInfo, CameraProfile) -> Unit,
-    ) {
-        val root = freshRoot()
-        val profile = profileFor(root?.packageName)
-        if (root == null || profile == null) {
-            onResult(FailureReason.CAMERA_NOT_FOREGROUND)
-        } else {
-            block(root, profile)
         }
     }
 

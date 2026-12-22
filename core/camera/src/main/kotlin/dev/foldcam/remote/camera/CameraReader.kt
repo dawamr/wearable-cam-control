@@ -37,9 +37,15 @@ fun readCamera(
     val root = nodes.firstNotNullOfOrNull { controls.modeRoots[it.id] }
     // Tanpa akar mode maupun shutter (dialog kamera, layar peralihan) tidak ada yang terbukti, termasuk
     // "tidak merekam": dilaporkan tidak terbaca supaya jam mempertahankan keadaan terakhir.
-    if (root == null && nodes.none { it.id in profile.shutterIds }) return ControlMessage.Camera(open = false)
-    val mode = root ?: CameraMode.OTHER
-    val chips = lensChips(controls, nodes)
+    val readable = root != null || nodes.any { it.id in profile.shutterIds }
+    return if (readable) controls.seen(root ?: CameraMode.OTHER, nodes) else ControlMessage.Camera(open = false)
+}
+
+private fun CameraControls.seen(
+    mode: CameraMode,
+    nodes: List<ScreenNode>,
+): ControlMessage.Camera {
+    val chips = lensChips(this, nodes)
     return ControlMessage.Camera(
         open = true,
         mode = mode,
@@ -47,7 +53,7 @@ fun readCamera(
         modes = SELECTABLE,
         lenses = chips.map { it.lens },
         lens = chips.firstOrNull { it.selected }?.lens,
-        recordingSeconds = if (mode == CameraMode.VIDEO) recordingSeconds(controls, nodes) else null,
+        recordingSeconds = if (mode == CameraMode.VIDEO) recordingSeconds(this, nodes) else null,
     )
 }
 

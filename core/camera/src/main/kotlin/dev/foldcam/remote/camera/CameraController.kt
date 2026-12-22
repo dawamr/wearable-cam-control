@@ -56,7 +56,7 @@ object CameraController {
     /** Keadaan kamera sekarang; `open = false` bila layanan mati atau tidak menjawab. */
     suspend fun read(): ControlMessage.Camera {
         val service = ShutterService.current ?: return ControlMessage.Camera(open = false, serviceOff = true)
-        return handOff(READ_TIMEOUT_MS, service::postRead) { _, done -> done(service.read()) }
+        return handOff(READ_TIMEOUT_MS, { service.reader.post(it) }) { _, done -> done(service.read()) }
             ?: ControlMessage.Camera(open = false)
     }
 
@@ -87,7 +87,7 @@ object CameraController {
     private suspend fun press(start: (ShutterService, () -> Boolean, (String?) -> Unit) -> Unit): String? {
         val service = ShutterService.current ?: return FailureReason.ACCESSIBILITY_OFF
         val outcome =
-            handOff<Outcome>(PRESS_TIMEOUT_MS, service::postPress) { wanted, done ->
+            handOff<Outcome>(PRESS_TIMEOUT_MS, { service.main.post(it) }) { wanted, done ->
                 start(service, wanted) { done(Outcome(it)) }
             }
         return if (outcome == null) "timeout" else outcome.failure

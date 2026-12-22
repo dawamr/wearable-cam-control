@@ -245,22 +245,22 @@ private fun ShotOverlay(view: Viewfinder) {
     val message =
         when (shot) {
             is ShotFeedback.Taken -> stringResource(R.string.shot_taken)
-            is ShotFeedback.Failed ->
-                stringResource(
-                    when (shot.reason) {
-                        FailReason.NO_REPLY -> R.string.fail_no_reply
-                        FailReason.CAMERA_NOT_FOREGROUND -> R.string.fail_camera
-                        FailReason.PRESS_FAILED -> R.string.fail_press
-                        FailReason.NOT_CHANGED -> R.string.fail_not_changed
-                        FailReason.SERVICE_OFF -> R.string.fail_service_off
-                        FailReason.CALIBRATING -> R.string.fail_calibrating
-                        FailReason.COVERED -> R.string.fail_covered
-                    },
-                )
+            is ShotFeedback.Failed -> stringResource(shot.reason.message())
             is ShotFeedback.Pending, null -> return
         }
     Notice(message, if (shot is ShotFeedback.Taken) null else FoldColors.Amber)
 }
+
+private fun FailReason.message() =
+    when (this) {
+        FailReason.NO_REPLY -> R.string.fail_no_reply
+        FailReason.CAMERA_NOT_FOREGROUND -> R.string.fail_camera
+        FailReason.PRESS_FAILED -> R.string.fail_press
+        FailReason.NOT_CHANGED -> R.string.fail_not_changed
+        FailReason.SERVICE_OFF -> R.string.fail_service_off
+        FailReason.CALIBRATING -> R.string.fail_calibrating
+        FailReason.COVERED -> R.string.fail_covered
+    }
 
 @Composable
 private fun Notice(
