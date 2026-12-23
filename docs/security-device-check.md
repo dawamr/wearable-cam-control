@@ -18,6 +18,10 @@
 | Teks pengungkapan Aksesibilitas (scene) | Terbaca utuh |
 | Tombol Skip di langkah latar (scene) | Ada dan memindahkan layar |
 
+## Laporan pemilik
+
+Waktu aksesibilitas WearCam dimatikan, jam menampilkan "Turn on WearCam accessibility on the phone". Ini jawaban pemilik; perekam tidak menangkap saat itu.
+
 ## Celah yang masih ada: layar recent apps
 
 Aturan "hanya kamera" melihat jendela aktif. Selama perpindahan ke recent apps, jendela aktif masih kamera, jadi layar recent apps (dengan kartu aplikasi lain) ikut terkirim ke jam:
@@ -29,6 +33,5 @@ Belum diperbaiki (`foldcam-4r1`).
 
 ## Belum teramati
 
-- Pesan jam saat aksesibilitas WearCam dimatikan di tengah sesi.
 - Skip pada izin baterai yang sungguhan, lalu baris "Run in background · Not allowed" dan Allow dari baris itu. Di pemasangan baru yang ditekan Allow, bukan Skip. Jalurnya diuji unit.
 - Preview lewat Bluetooth, dan Oppo.
