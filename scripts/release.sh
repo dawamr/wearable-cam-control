@@ -187,8 +187,8 @@ cmd_bundle() {
     # tidak memverifikasi AAB); bundle yang tidak bertanda gagal di sini.
     for aab in "$PHONE_AAB" "$WEAR_AAB"; do
         [ -f "$aab" ] || die "AAB tidak ditemukan: $aab"
-        CERT="$("$KEYTOOL" -printcert -jarfile "$aab" 2>/dev/null | grep -i 'SHA-256:' | head -n 1 \
-            | sed 's/.*SHA-256: *//; s/ .*//' | tr -d ':' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')"
+        CERT="$("$KEYTOOL" -printcert -jarfile "$aab" 2>/dev/null | grep -iE 'sha.?256: ' | head -n 1 \
+            | sed 's/.*SHA-256: *//; s/.*SHA256: *//; s/ .*//' | tr -d ':' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')"
         [ "$CERT" = "$EXPECTED_FINGERPRINT" ] || die "sidik jari $aab tidak cocok atau tidak bertanda: $CERT"
     done
     OUT="$ROOT/Artifacts/release/v$VERSION"
