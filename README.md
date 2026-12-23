@@ -19,7 +19,7 @@ Untuk HP kedua, ulangi di HP itu. **Lupakan jam** di panel sesi melepas pasangan
 
 | Izin | Dipakai untuk |
 |---|---|
-| Rekam layar (diminta tiap sesi) | Mengirim potongan persegi di tengah layar HP ke jam, hanya selagi aplikasi kamera di depan, termasuk notifikasi yang muncul di atasnya. Tidak direkam ke berkas. |
+| Rekam layar (diminta tiap sesi) | Mengirim potongan persegi di tengah layar HP ke jam, hanya selagi aplikasi kamera di depan, termasuk notifikasi yang muncul di atasnya. Berhenti di recent apps, layar beranda, dan saat laci notifikasi ditarik. Tidak direkam ke berkas. |
 | Aksesibilitas | Membaca tombol aplikasi kamera (shutter, mode, zoom, waktu rekam), menekannya atas perintah jam, memeriksa aplikasi mana yang di depan, dan menahan layar tetap menyala selama sesi. Isi aplikasi lain tidak dibaca. |
 | Bluetooth | Pairing, kontrol, dan preview cadangan. |
 | Notifikasi | Menampilkan sesi yang sedang berjalan. |

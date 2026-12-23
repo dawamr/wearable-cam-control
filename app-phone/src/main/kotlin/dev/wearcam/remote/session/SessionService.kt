@@ -157,7 +157,7 @@ class SessionService : Service() {
                     emit(CameraController.inFront())
                     delay(GATE_MS)
                 }
-            }.distinctUntilChanged()
+            }.openAfter(OPEN_AFTER_MS)
                 .collect {
                     screen.cameraInFront(it)
                     manager.cameraInFront(it)
@@ -224,7 +224,8 @@ class SessionService : Service() {
         private const val CHANNEL = "session"
         private const val NOTIFICATION_ID = 1
         private const val RATE_MS = 1_000L
-        private const val GATE_MS = 250L
+        private const val GATE_MS = 100L
+        private const val OPEN_AFTER_MS = 500L
         private const val ACTION_START = "dev.wearcam.remote.session.START"
         private const val ACTION_STOP = "dev.wearcam.remote.session.STOP"
         private const val EXTRA_RESULT = "result"

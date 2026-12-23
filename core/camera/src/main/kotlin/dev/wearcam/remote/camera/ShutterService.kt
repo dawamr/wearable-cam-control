@@ -2,6 +2,7 @@ package dev.wearcam.remote.camera
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -18,7 +19,10 @@ private fun findShutter(
         it.isVisibleToUser && profile.isShutter(it.viewIdResourceName, it.text, it.contentDescription)
     }
 
-internal fun AccessibilityService.cameraInFront(): Boolean = profileFor(freshRoot()?.packageName) != null
+internal fun AccessibilityService.cameraInFront(): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+    return cameraHasFocus(windows.map { window -> SeenWindow(window.isFocused) { window.root?.packageName } })
+}
 
 /** Menjalankan [block] hanya bila kamera yang dikenal ada di depan. */
 private fun AccessibilityService.onCamera(

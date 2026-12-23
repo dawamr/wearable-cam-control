@@ -60,7 +60,7 @@ object CameraController {
             ?: ControlMessage.Camera(open = false)
     }
 
-    /** Jendela aktif milik kamera yang dikenal; hanya nama paketnya yang dilihat. False bila tidak terjawab. */
+    /** Jendela berfokus milik kamera yang dikenal; hanya nama paketnya yang dilihat. False bila tidak terjawab. */
     suspend fun inFront(): Boolean {
         val service = ShutterService.current ?: return false
         return handOff(READ_TIMEOUT_MS, { service.reader.post(it) }) { _, done -> done(service.cameraInFront()) } ?: false
