@@ -20,3 +20,5 @@ local.properties
 *.keystore
 *.p12
 release.properties
+# Semua APK hasil build.
+Artifacts/

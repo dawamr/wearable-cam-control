@@ -22,8 +22,6 @@ android {
         applicationId = "dev.wearcam.remote"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1"
     }
 
     // Tanpa blob daftar dependensi yang dienkripsi untuk Google Play: APK ini dibagikan di luar Play.

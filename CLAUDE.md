@@ -13,6 +13,7 @@ Wiring stages 1 to 4 are in: the v0.1 UI runs on the real camera app, with code 
 ./scripts/gw ktlintCheck detekt --max-workers=1 --no-parallel        # lint (parallel ktlint workers crashed with SIGSEGV)
 ./scripts/gw lintDebug                                                # Android lint: API level and resource errors
 ```
+Release commands live in the Makefile (`make help`): version from `version.properties` at the repo root (the only source; `versionCode` = mayor*10000 + minor*100 + patch), debug APKs into `Artifacts/debug/`, and `make release BUMP=patch|minor|major` / `make publish` drive `scripts/release.sh` (refusals and restore on failure included). `scripts/test-release.sh` tests that script in a temp repo with fake builds. Never read or print `~/.android-signing/release.properties`; only Gradle does.
 
 In debug builds, open any UI state on fake data with `--es scene <name>` on `.ui.MainActivity` (watch: `.wear.ui.MainActivity`). `:shared:design` holds colors and sizes. It also holds the launcher icon both apps use (`mipmap-anydpi/ic_launcher.xml`, one mark with real holes so it doubles as the themed icon). The phone app uses Hilt; `kotlin-metadata-jvm` is on the processor path because Hilt 2.61 cannot read Kotlin 2.5 metadata by itself.
 

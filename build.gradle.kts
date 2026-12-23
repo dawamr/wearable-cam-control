@@ -1,6 +1,20 @@
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
 
+// Satu-satunya sumber versi: version.properties di akar repo.
+val versionProps = Properties().apply {
+    val f = rootProject.file("version.properties")
+    require(f.isFile) { "version.properties tidak ada di akar repo" }
+    f.inputStream().use(::load)
+}
+val versionRaw = versionProps.getProperty("VERSION")
+    ?: throw GradleException("version.properties: VERSION tidak ditemukan")
+val versionMatch = Regex("(\\d+)\\.(\\d+)\\.(\\d+)").matchEntire(versionRaw)
+    ?: throw GradleException("version.properties: VERSION harus berbentuk MAYOR.MINOR.PATCH (mis. 0.1.0), dapat: $versionRaw")
+val (vMajor, vMinor, vPatch) = versionMatch.destructured
+val appVersionName = versionRaw
+val appVersionCode = vMajor.toInt() * 10000 + vMinor.toInt() * 100 + vPatch.toInt()
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -23,6 +37,12 @@ val releaseSigning =
 
 subprojects {
     plugins.withId("com.android.application") {
+        configure<ApplicationExtension> {
+            defaultConfig {
+                versionName = appVersionName
+                versionCode = appVersionCode
+            }
+        }
         if (!releaseSigning.isFile) return@withId
         val secret = Properties().apply { releaseSigning.inputStream().use(::load) }
         configure<ApplicationExtension> {

@@ -57,12 +57,23 @@ F0:6F:77:F2:7C:65:CC:3E:E8:80:34:99:8C:66:D8:2B:09:F9:55:A0:FE:98:6F:A0:D0:45:24
 Periksa dengan `apksigner verify --print-certs nama.apk` (ada di Android SDK build-tools). Bila sidik jarinya berbeda, APK itu bukan dari pembuat proyek ini. APK rilis tidak bisa dipasang menimpa build debug: copot dulu, lalu pasangkan ulang.
 
 ## Membangun
+```bash
+make help             # daftar perintah (bawaan)
+make version          # versi dan versionCode sekarang, tag terakhir
+make debug            # kedua APK debug ke Artifacts/debug/
+make check            # tes, ktlint, detekt, lint
+make release BUMP=patch|minor|major  # build rilis bertanda lokal
+make publish          # push tag dan buat draf rilis GitHub
+make clean-artifacts  # hapus Artifacts/debug/
+```
+Semua APK hasil build ada di `Artifacts/` (diabaikan git): `debug/` untuk build debug (diberi akhiran `-dirty` bila pohon belum bersih) dan `release/v<versi>/` untuk rilis beserta `SHA256SUMS`.
+Versi hidup di `version.properties` di akar repo (`VERSION=0.1.0`, satu-satunya sumber). `versionName` = VERSION; `versionCode` = mayor×10000 + minor×100 + patch. `make release` menolak pohon git yang belum bersih, tag yang sudah ada, atau kunci yang hilang; gagal di langkah mana pun mengembalikan `version.properties` tanpa commit dan tanpa tag. `make publish` menolak bila tag atau APK belum ada, checksum tidak cocok, atau commit bertag belum ada di `origin/main`, lalu mendorong tag dan membuat **draf** rilis GitHub berisi APK dan `SHA256SUMS` (tidak pernah menerbitkan).
 
 ```bash
 ./scripts/gw assembleDebug
 ```
 
-`assembleRelease` menandatangani APK bila ada `~/.android-signing/release.properties` (atau berkas yang ditunjuk `RELEASE_SIGNING_PROPERTIES`) berisi `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword`. Tanpa berkas itu APK rilis tidak bertanda. Kunci dan kata sandi tidak pernah masuk repo.
+`assembleRelease` menandatangani APK bila ada `~/.android-signing/release.properties` (atau berkas yang ditunjuk `RELEASE_SIGNING_PROPERTIES`) berisi `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword`. Tanpa berkas itu APK rilis tidak bertanda. Kunci dan kata sandi tidak pernah masuk repo; Makefile dan skrip rilis pun tidak pernah membacanya.
 
 - Kebutuhan produk: [docs/PRD.md](docs/PRD.md)
 - Desain dan rencana: [docs/superpowers](docs/superpowers)
