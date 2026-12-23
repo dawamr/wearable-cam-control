@@ -5,7 +5,7 @@
     <string name="local_only">FoldCam sends nothing to the internet. Everything stays between your phone and watch.</string>
     <string name="allow">Allow</string>
     <string name="step_capture">Screen capture</string>
-    <string name="step_capture_why">Android shares the whole screen with FoldCam. FoldCam sends it only to your paired watch, and only while the camera app is in front, including notifications that pop up over it. Nothing is recorded or sent to the internet; the picture is encrypted between your phone and watch.\n\nChoose \"Entire screen\" when asked, or the watch stays black.</string>
+    <string name="step_capture_why">Android shares the whole screen with FoldCam. FoldCam sends it only to your paired watch, and only while the camera app is in front, including notifications that pop up over it. Nothing is recorded, and the picture is encrypted between your phone and watch.\n\nChoose \"Entire screen\" when asked, or the watch stays black.</string>
     <string name="step_accessibility">Accessibility</string>
     <string name="step_accessibility_why">FoldCam uses the Accessibility service to:\n• read the camera app\'s buttons (shutter, modes, zoom, recording time), so the watch shows the camera\'s state;\n• press those buttons when you tap on the watch;\n• check which app is in front, so it never presses or streams outside the camera;\n• keep the screen on during a session.\n\nOnly the camera\'s state goes to your watch. It does not read what is in other apps, and nothing goes to the internet. You can turn it off in Settings at any time.</string>
     <string name="step_notifications">Session notification</string>
