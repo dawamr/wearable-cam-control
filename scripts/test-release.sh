@@ -159,5 +159,21 @@ git rev-parse -q --verify refs/tags/v0.1.1 >/dev/null 2>&1 || git tag -f v0.1.1 
 printf 'bumbu\n' >> Artifacts/release/v0.1.1/wearcam-phone-0.1.1.apk
 expect_fail sh scripts/release.sh publish
 
+# --- release: TERM di tengah make check mengembalikan version.properties ---
+printf 'VERSION=0.1.1\n' > version.properties
+commit_all "sebelum TERM"
+printf 'check:\n\t@sleep 5\n' > Makefile
+commit_all "check lambat"
+env BUMP=patch sh scripts/release.sh release &
+REL_PID=$!
+sleep 1
+kill -TERM $REL_PID 2>/dev/null || true
+wait $REL_PID 2>/dev/null && bad "release harusnya mati karena TERM" || ok
+version_is 0.1.1
+git rev-parse -q --verify refs/tags/v0.1.2 >/dev/null 2>&1 && bad "tag v0.1.2 dibuat saat TERM" || ok
+printf 'check:\n\t@true\n' > Makefile
+commit_all "check cepat lagi"
+commit_all "check cepat lagi"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -57,6 +57,21 @@ restore_version() {
     fi
 }
 
+# Bila rilis disela (Ctrl-C/TERM) atau gagal di tengah jalan, kembalikan
+# version.properties dan bersihkan berkas sementara. RESTORE_NEEDED = 0
+# setelah tag berhasil dibuat agar rilis sukses tidak ikut dikembalikan.
+RESTORE_NEEDED=0
+cleanup() {
+    if [ "$RESTORE_NEEDED" = 1 ]; then
+        restore_version
+    fi
+    rm -f "$ROOT/.apksigner.out"
+}
+# POSIX: trap INT/TERM hanya menjalankan handler lalu skrip lanjut. Wajib exit.
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
+
 cmd_release() {
     read_version
     # (1) penolakan: pohon bersih, tag belum ada, kunci tanda tangan ada.
@@ -75,9 +90,11 @@ cmd_release() {
     # (2) naikkan versi, (3) make check, (4) build rilis bertanda.
     if [ -n "$BUMP" ]; then
         printf 'VERSION=%s\n' "$NEW_VERSION" > "$VERSION_FILE"
+        RESTORE_NEEDED=1
     fi
     if ! (cd "$ROOT" && make check); then
         restore_version
+        RESTORE_NEEDED=0
         die "make check gagal; version.properties dikembalikan"
     fi
     # (5) pastikan kedua APK bertanda dan sidik jarinya sama dengan README.md.
@@ -88,18 +105,18 @@ cmd_release() {
     rm -f "$PHONE_APK" "$WEAR_APK"
     if ! (cd "$ROOT" && ./scripts/gw assembleRelease); then
         restore_version
+        RESTORE_NEEDED=0
         die "build rilis gagal; version.properties dikembalikan"
     fi
     for apk in "$PHONE_APK" "$WEAR_APK"; do
-        [ -f "$apk" ] || { restore_version; die "APK rilis tidak ditemukan: $apk"; }
+        [ -f "$apk" ] || { restore_version; RESTORE_NEEDED=0; die "APK rilis tidak ditemukan: $apk"; }
         if ! (cd "$ROOT" && "$APKSIGNER" verify --print-certs "$apk" >"$ROOT/.apksigner.out" 2>/dev/null); then
-            rm -f "$ROOT/.apksigner.out"
             restore_version
+            RESTORE_NEEDED=0
             die "apksigner verify gagal untuk $apk"
         fi
         FP=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$ROOT/.apksigner.out" | head -n 1 | tr -d ':' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')
-        rm -f "$ROOT/.apksigner.out"
-        [ "$FP" = "$EXPECTED_FINGERPRINT" ] || { restore_version; die "sidik jari $apk tidak cocok: $FP"; }
+        [ "$FP" = "$EXPECTED_FINGERPRINT" ] || { restore_version; RESTORE_NEEDED=0; die "sidik jari $apk tidak cocok: $FP"; }
     done
 
     # (6) salin ke Artifacts/release/v<versi>/ dan tulis SHA256SUMS.
@@ -115,6 +132,7 @@ cmd_release() {
         git -C "$ROOT" commit -m "release: v$NEW_VERSION"
     fi
     git -C "$ROOT" tag -a "v$NEW_VERSION" -m "v$NEW_VERSION"
+    RESTORE_NEEDED=0
     echo "rilis v$NEW_VERSION siap di $OUT"
     echo "terbitkan dengan: make publish"
 }
@@ -127,7 +145,6 @@ cmd_publish() {
     git -C "$ROOT" rev-parse -q --verify "refs/tags/$TAG" >/dev/null || die "tag $TAG belum ada"
     [ -d "$APK_DIR" ] || die "APK untuk $TAG belum ada di $APK_DIR (jalankan make release dulu)"
     (cd "$APK_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "checksum di $APK_DIR tidak cocok"
-    TAG_COMMIT=$(git -C "$ROOT" rev-parse "$TAG^{commit}")
     TAG_COMMIT=$(git -C "$ROOT" rev-parse "$TAG^{commit}")
     git -C "$ROOT" fetch origin main --quiet
     git -C "$ROOT" merge-base --is-ancestor "$TAG_COMMIT" origin/main \
