@@ -57,9 +57,16 @@ private fun Step.look(): StepLook =
 fun OnboardingScreen(
     screen: PhoneScreen.Onboarding,
     onGrant: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     val look = screen.step.look()
-    Page(null, bottom = { PrimaryButton(stringResource(look.button), onGrant) }) {
+    Page(
+        null,
+        bottom = {
+            PrimaryButton(stringResource(look.button), onGrant)
+            if (screen.step.skippable) SecondaryButton(stringResource(R.string.skip_step), onSkip)
+        },
+    ) {
         Progress(screen)
         Text(
             stringResource(R.string.step_counter, screen.step.ordinal + 1, Step.entries.size),

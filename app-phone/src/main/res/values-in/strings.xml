@@ -13,7 +13,7 @@
     <string name="step_bluetooth">Bluetooth</string>
     <string name="step_bluetooth_why">Menyambung ke jam, juga di luar ruangan tanpa Wi-Fi.</string>
     <string name="step_background">Berjalan di latar</string>
-    <string name="step_background_why">Sebagian HP membekukan FoldCam di belakang kamera. Izinkan agar tetap berjalan.</string>
+    <string name="step_background_why">Sebagian HP membekukan FoldCam di belakang kamera. Izinkan agar tetap berjalan. Bila dilewati, bisa diizinkan nanti dari layar utama.</string>
     <string name="pairing_title">Pasangkan jam</string>
     <string name="pairing_body">Buka FoldCam di jam. Kode lalu muncul di kedua layar. Bila sama, tekan Cocok di jam dan Pasangkan di sini.</string>
     <string name="code_expires">Pairing terbuka %1$d detik · kunci hanya ada di HP dan jam</string>
@@ -59,4 +59,6 @@
     <string name="turn_on_bluetooth">Nyalakan Bluetooth</string>
     <string name="agree_open_settings">Setuju dan buka Setelan</string>
     <string name="session_sharing_detail">Hanya aplikasi kamera yang dikirim ke jam</string>
+    <string name="skip_step">Lewati</string>
+    <string name="not_allowed">Belum diizinkan</string>
 </resources>

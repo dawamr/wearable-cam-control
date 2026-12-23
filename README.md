@@ -23,7 +23,7 @@ Untuk HP kedua, ulangi di HP itu. **Lupakan jam** di panel sesi melepas pasangan
 | Aksesibilitas | Membaca tombol aplikasi kamera (shutter, mode, zoom, waktu rekam), menekannya atas perintah jam, memeriksa aplikasi mana yang di depan, dan menahan layar tetap menyala selama sesi. Isi aplikasi lain tidak dibaca. |
 | Bluetooth | Pairing, kontrol, dan preview cadangan. |
 | Notifikasi | Menampilkan sesi yang sedang berjalan. |
-| Berjalan di latar (abaikan optimasi baterai) | Menjaga sesi hidup di belakang aplikasi kamera. |
+| Berjalan di latar (abaikan optimasi baterai) | Menjaga sesi hidup di belakang aplikasi kamera. Boleh dilewati, dan diizinkan nanti dari layar utama. |
 | Internet | Hanya sambungan lokal HP dan jam lewat Wi-Fi (TCP 47800 dan 47801, hanya selama sesi). Tidak ada server, akun, atau analitik. |
 | Layanan latar (`FOREGROUND_SERVICE`, `..._MEDIA_PROJECTION`) | Menjalankan sesi dengan notifikasi yang selalu terlihat. |
 | Status dan permintaan jaringan (hanya jam) | Meminta jam memakai Wi-Fi, bukan jaringan lewat HP. |

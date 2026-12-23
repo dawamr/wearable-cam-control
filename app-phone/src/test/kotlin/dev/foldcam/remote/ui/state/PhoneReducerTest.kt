@@ -131,4 +131,27 @@ class PhoneReducerTest {
 
         assertEquals(unpaired, unpaired.act(PhoneAction.AskForgetWatch))
     }
+
+    @Test
+    fun onlyTheBackgroundStepCanBeSkipped() {
+        val accessibility = PhoneUiState(PhoneScreen.Onboarding(Step.ACCESSIBILITY), true)
+        assertEquals(accessibility, accessibility.act(PhoneAction.SkipStep))
+
+        val background = PhoneUiState(PhoneScreen.Onboarding(Step.BACKGROUND), true)
+        assertEquals(PhoneScreen.Pairing(null, CODE_SECONDS, null), background.act(PhoneAction.SkipStep).screen)
+    }
+
+    @Test
+    fun aSkippedStepDoesNotHoldOnboardingAndStaysOfferedUntilAllowed() {
+        val skipped = setOf(Step.BACKGROUND)
+        val rest = Step.entries.toSet() - skipped
+        val paired = onboarding().act(PhoneAction.PairedChanged("Watch"))
+
+        val panel = paired.act(PhoneAction.PermissionsRead(rest, skipped))
+        assertEquals(PhoneScreen.SessionPanel, panel.screen)
+        assertEquals(true, panel.backgroundSkipped)
+
+        val allowed = panel.act(PhoneAction.PermissionsRead(Step.entries.toSet(), skipped))
+        assertEquals(false, allowed.backgroundSkipped)
+    }
 }

@@ -69,8 +69,11 @@ class RealPhoneSourceTest {
     private val calls = mutableListOf<String>()
     private val effects =
         object : PhoneEffects {
-            override fun grant(step: Step) {
-                calls += "grant $step"
+            override fun answer(
+                step: Step,
+                allow: Boolean,
+            ) {
+                calls += if (allow) "grant $step" else "skip $step"
             }
 
             override fun startSession() {
@@ -137,6 +140,20 @@ class RealPhoneSourceTest {
         granted()
         assertEquals(PhoneScreen.SessionPanel, screen)
         assertEquals("Galaxy Watch7", source.state.value.pairedWatch)
+    }
+
+    @Test
+    fun skippingTheBackgroundStepCanBeUndoneFromThePanel() {
+        registry.save(watch)
+        val rest = Step.entries.toSet() - Step.BACKGROUND
+        granted(rest)
+
+        source.dispatch(PhoneAction.SkipStep)
+        source.dispatch(PhoneAction.PermissionsRead(rest, skipped = setOf(Step.BACKGROUND)))
+        assertEquals(PhoneScreen.SessionPanel, screen)
+        source.dispatch(PhoneAction.AllowBackground)
+
+        assertEquals(listOf("skip BACKGROUND", "grant BACKGROUND"), calls)
     }
 
     @Test

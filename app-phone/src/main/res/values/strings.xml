@@ -13,7 +13,7 @@
     <string name="step_bluetooth">Bluetooth</string>
     <string name="step_bluetooth_why">Connects to your watch, also outdoors without Wi-Fi.</string>
     <string name="step_background">Run in background</string>
-    <string name="step_background_why">Some phones freeze FoldCam behind the camera. Allow it to keep running.</string>
+    <string name="step_background_why">Some phones freeze FoldCam behind the camera. Allow it to keep running. If you skip this, you can allow it later from the main screen.</string>
     <string name="pairing_title">Pair your watch</string>
     <string name="pairing_body">Open FoldCam on the watch. A code then appears on both screens. If they match, press Match on the watch and Pair here.</string>
     <string name="code_expires">Pairing open for %1$d s · the key stays on your phone and watch</string>
@@ -59,4 +59,6 @@
     <string name="turn_on_bluetooth">Turn on Bluetooth</string>
     <string name="agree_open_settings">Agree and open Settings</string>
     <string name="session_sharing_detail">Only the camera app is sent to your watch</string>
+    <string name="skip_step">Skip</string>
+    <string name="not_allowed">Not allowed</string>
 </resources>

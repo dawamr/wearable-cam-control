@@ -18,6 +18,7 @@ import dev.foldcam.remote.ui.state.Step
 
 private const val PREFS = "onboarding"
 private const val CAPTURE_EXPLAINED = "captureExplained"
+private const val BACKGROUND_SKIPPED = "backgroundSkipped"
 
 /** Buat di onCreate: peluncur izin harus terdaftar sebelum Activity dimulai. */
 class Permissions(
@@ -37,6 +38,15 @@ class Permissions(
         }
 
     fun granted(): Set<Step> = Step.entries.filterTo(mutableSetOf(), ::has)
+
+    fun skipped(): Set<Step> = if (prefs.getBoolean(BACKGROUND_SKIPPED, false)) setOf(Step.BACKGROUND) else emptySet()
+
+    /** Hanya izin latar yang bisa dilewati. */
+    fun skip(step: Step) {
+        if (!step.skippable) return
+        prefs.edit { putBoolean(BACKGROUND_SKIPPED, true) }
+        changed()
+    }
 
     fun grant(step: Step) {
         when (step) {

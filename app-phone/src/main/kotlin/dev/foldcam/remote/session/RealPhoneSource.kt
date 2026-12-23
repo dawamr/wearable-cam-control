@@ -25,7 +25,11 @@ private const val TICK_MS = 1_000L
 
 /** Hal yang hanya bisa dilakukan Activity. */
 interface PhoneEffects {
-    fun grant(step: Step)
+    /** [allow] false: pengguna melewati langkah itu. */
+    fun answer(
+        step: Step,
+        allow: Boolean,
+    )
 
     fun startSession()
 
@@ -94,8 +98,7 @@ class RealPhoneSource(
 
     override fun dispatch(action: PhoneAction) {
         when (action) {
-            PhoneAction.GrantStep ->
-                (current.value.screen as? PhoneScreen.Onboarding)?.let { effects?.grant(it.step) }
+            PhoneAction.GrantStep, PhoneAction.SkipStep, PhoneAction.AllowBackground -> permission(action)
             PhoneAction.StartSession -> effects?.startSession()
             PhoneAction.EndSession -> effects?.endSession()
             PhoneAction.ForgetWatch -> forget()
@@ -116,6 +119,16 @@ class RealPhoneSource(
             -> apply(action)
             else -> Unit
         }
+    }
+
+    private fun permission(action: PhoneAction) {
+        if (action == PhoneAction.AllowBackground) {
+            effects?.answer(Step.BACKGROUND, allow = true)
+            return
+        }
+        val step = (current.value.screen as? PhoneScreen.Onboarding)?.step ?: return
+        val allow = action == PhoneAction.GrantStep
+        if (allow || step.skippable) effects?.answer(step, allow)
     }
 
     /** Sesi tanpa jam tidak bisa dipakai, dan panel yang memuat "Akhiri sesi" ikut hilang. */

@@ -11,7 +11,7 @@ fun reduce(
 ): PhoneUiState =
     when (action) {
         is PhoneAction.SessionChanged -> state.copy(session = action.session)
-        is PhoneAction.PermissionsRead -> state.copy(screen = permissions(state, action.granted))
+        is PhoneAction.PermissionsRead -> permissions(state, action)
         is PhoneAction.PairedChanged -> paired(state, action.watchName)
         PhoneAction.ForgetWatch -> paired(state, null)
         PhoneAction.AskForgetWatch ->
@@ -21,18 +21,21 @@ fun reduce(
         else -> byScreen(state, action)
     }
 
-/** Izin pertama yang belum ada menentukan layar, juga bila dicabut sesudah onboarding. */
+/** Izin pertama yang belum ada dan tidak dilewati menentukan layar, juga bila dicabut sesudah onboarding. */
 private fun permissions(
     state: PhoneUiState,
-    granted: Set<Step>,
-): PhoneScreen {
-    val missing = Step.entries.firstOrNull { it !in granted }
-    return when {
-        missing != null -> PhoneScreen.Onboarding(missing, granted)
-        state.screen !is PhoneScreen.Onboarding -> state.screen
-        state.pairedWatch == null -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
-        else -> PhoneScreen.SessionPanel
-    }
+    read: PhoneAction.PermissionsRead,
+): PhoneUiState {
+    val missing = Step.entries.firstOrNull { it !in read.granted && it !in read.skipped }
+    val screen =
+        when {
+            missing != null -> PhoneScreen.Onboarding(missing, read.granted)
+            state.screen !is PhoneScreen.Onboarding -> state.screen
+            state.pairedWatch == null -> PhoneScreen.Pairing(null, CODE_SECONDS, null)
+            else -> PhoneScreen.SessionPanel
+        }
+    val skipped = Step.BACKGROUND in read.skipped && Step.BACKGROUND !in read.granted
+    return state.copy(screen = screen, backgroundSkipped = skipped)
 }
 
 private fun calibration(
@@ -92,7 +95,8 @@ private fun onboarding(
     screen: PhoneScreen.Onboarding,
     action: PhoneAction,
 ): PhoneScreen {
-    if (action != PhoneAction.GrantStep) return screen
+    val skipping = action == PhoneAction.SkipStep && screen.step.skippable
+    if (action != PhoneAction.GrantStep && !skipping) return screen
     val next = Step.entries.getOrNull(screen.step.ordinal + 1)
     return if (next == null) {
         PhoneScreen.Pairing(null, CODE_SECONDS, null)

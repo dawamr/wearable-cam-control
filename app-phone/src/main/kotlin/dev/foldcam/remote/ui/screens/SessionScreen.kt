@@ -70,6 +70,11 @@ fun SessionScreen(
                 stringResource(if (state.calibrated) R.string.calibration_manual else R.string.calibration_auto),
             ) { act(PhoneAction.OpenCalibration) }
         }
+        if (state.backgroundSkipped) {
+            SettingRow(stringResource(R.string.step_background), stringResource(R.string.not_allowed)) {
+                act(PhoneAction.AllowBackground)
+            }
+        }
         if (watch != null) {
             SettingRow(stringResource(R.string.row_watch), watch) { act(PhoneAction.AskForgetWatch) }
         }

@@ -2,7 +2,16 @@ package dev.foldcam.remote.ui.state
 
 import dev.foldcam.remote.design.TransportKind
 
-enum class Step { SCREEN_CAPTURE, ACCESSIBILITY, NOTIFICATIONS, BLUETOOTH, BACKGROUND }
+/** [skippable]: aplikasi tetap bisa dipakai tanpanya, jadi pengguna boleh melewatinya. */
+enum class Step(
+    val skippable: Boolean = false,
+) {
+    SCREEN_CAPTURE,
+    ACCESSIBILITY,
+    NOTIFICATIONS,
+    BLUETOOTH,
+    BACKGROUND(skippable = true),
+}
 
 enum class Posture { CLOSED, FLEX, OPEN }
 
@@ -54,14 +63,23 @@ data class PhoneUiState(
     val pairedWatch: String? = null,
     /** Lembar konfirmasi "Lupakan jam" sedang tampil. */
     val askingForget: Boolean = false,
+    /** Izin latar dilewati dan belum diberikan; panel sesi tetap menawarkannya. */
+    val backgroundSkipped: Boolean = false,
 )
 
 sealed interface PhoneAction {
     data object GrantStep : PhoneAction
 
-    /** Izin yang saat ini dimiliki menurut sistem. */
+    /** Hanya berlaku pada langkah yang [Step.skippable]. */
+    data object SkipStep : PhoneAction
+
+    /** Izin latar yang tadi dilewati. */
+    data object AllowBackground : PhoneAction
+
+    /** Izin yang saat ini dimiliki menurut sistem, dan langkah yang sengaja dilewati. */
     data class PermissionsRead(
         val granted: Set<Step>,
+        val skipped: Set<Step> = emptySet(),
     ) : PhoneAction
 
     data class SessionChanged(

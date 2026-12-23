@@ -124,7 +124,10 @@ class MainActivity :
     /** Pairing mengikuti Bluetooth selama Activity terlihat. */
     private val bluetooth = BluetoothFollower(this) { on -> real?.dispatch(PhoneAction.BluetoothChanged(on)) }
 
-    override fun grant(step: Step) = permissions.grant(step)
+    override fun answer(
+        step: Step,
+        allow: Boolean,
+    ) = if (allow) permissions.grant(step) else permissions.skip(step)
 
     override fun startPairing() {
         if (!bluetoothOn()) {
@@ -172,7 +175,7 @@ class MainActivity :
     }
 
     private fun readPermissions() {
-        real?.dispatch(PhoneAction.PermissionsRead(permissions.granted()))
+        real?.dispatch(PhoneAction.PermissionsRead(permissions.granted(), permissions.skipped()))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -240,7 +243,8 @@ private fun PhoneContent(
     act: (PhoneAction) -> Unit,
 ) {
     when (val screen = state.screen) {
-        is PhoneScreen.Onboarding -> OnboardingScreen(screen) { act(PhoneAction.GrantStep) }
+        is PhoneScreen.Onboarding ->
+            OnboardingScreen(screen, { act(PhoneAction.GrantStep) }) { act(PhoneAction.SkipStep) }
         is PhoneScreen.Pairing -> PairingScreen(screen, { act(PhoneAction.Pair) }, { act(PhoneAction.SearchAgain) })
         PhoneScreen.SessionPanel -> SessionScreen(state, act)
         is PhoneScreen.Calibrate -> CalibrationScreen(screen.calibrated, act)
