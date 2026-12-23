@@ -57,3 +57,11 @@ Tes skrip di repo sementara dengan build palsu (hitungan versi, setiap penolakan
 ## Diserahkan ke pelaksana
 
 Pembagian skrip, bunyi pesan, pembaruan `README.md`, `CLAUDE.md`, `.gitignore`.
+
+## Tambahan (disetujui 2026-12-23): AAB untuk Play Store
+
+Bagian "Bukan tujuan" di atas tidak lagi mencakup AAB. Unggah ke Play tetap manual.
+
+- `make bundle`: AAB bertanda untuk HP dan jam, `Artifacts/release/v<versi>/wearcam-{phone,wear}-<versi>.aab`, dan masuk `SHA256SUMS`. Hanya untuk versi yang sudah bertag (`make release` dulu), dari commit bertag itu, pohon bersih. Tanda tangan AAB diverifikasi terhadap sidik jari di `README.md` sebelum disalin.
+- versionCode = (mayor×10000 + minor×100 + patch)×10, ditambah 0 untuk HP dan 1 untuk jam (0.1.0 → 1000 dan 1001), karena Play menolak angka yang sama dalam satu aplikasi. Berlaku untuk APK juga.
+- `make publish` tetap hanya mengunggah APK dan `SHA256SUMS` yang cocok dengan berkas yang diunggah; AAB tidak diunggah ke GitHub.
