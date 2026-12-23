@@ -30,14 +30,14 @@ internal class PhoneLinks(
     private var openBluetooth: () -> Unit = {}
 
     fun start(
-        video: (VideoProfile, Connection) -> Unit,
+        video: (VideoProfile, Connection, sessionKey: ByteArray) -> Unit,
         control: (Connection, sessionKey: ByteArray) -> Unit,
     ) {
-        tcpVideo = tcp(Endpoints.VIDEO_TCP_PORT, Channel.VIDEO) { connection, _ -> video(VideoProfile.WIFI, connection) }
+        tcpVideo = tcp(Endpoints.VIDEO_TCP_PORT, Channel.VIDEO) { connection, key -> video(VideoProfile.WIFI, connection, key) }
         tcp(Endpoints.CONTROL_TCP_PORT, Channel.CONTROL, control)
         openBluetooth = {
-            bluetooth("FoldCam-video", Endpoints.VIDEO_UUID, Channel.VIDEO) { connection, _ ->
-                video(VideoProfile.BLUETOOTH, connection)
+            bluetooth("FoldCam-video", Endpoints.VIDEO_UUID, Channel.VIDEO) { connection, key ->
+                video(VideoProfile.BLUETOOTH, connection, key)
             }
             bluetooth("FoldCam-control", Endpoints.CONTROL_UUID, Channel.CONTROL, control)
         }

@@ -6,7 +6,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 
-const val PROTOCOL_VERSION = 4
+const val PROTOCOL_VERSION = 5
 
 data class FrameHeader(
     val sequence: Int,
@@ -15,32 +15,37 @@ data class FrameHeader(
     val payloadLength: Int,
 )
 
-/** Header 17 byte, big-endian: nomor urut(4), timestamp capture(8), flag(1, bit0 = keyframe), panjang payload(4). */
+/**
+ * Header 17 byte, big-endian: nomor urut(4), timestamp capture(8), flag(1, bit0 = keyframe), panjang payload(4).
+ * Di jaringan frame selalu lewat [FrameCipher], jadi baca dan tulis polosnya tidak keluar dari modul ini.
+ */
 object FrameCodec {
     const val HEADER_SIZE = 17
     const val MAX_PAYLOAD = 1_048_576
 
     private const val FLAG_KEYFRAME = 1
 
-    fun write(
+    internal fun header(header: FrameHeader): ByteArray =
+        ByteBuffer
+            .allocate(HEADER_SIZE)
+            .putInt(header.sequence)
+            .putLong(header.captureTimestampUs)
+            .put((if (header.isKeyframe) FLAG_KEYFRAME else 0).toByte())
+            .putInt(header.payloadLength)
+            .array()
+
+    internal fun write(
         out: OutputStream,
         header: FrameHeader,
         payload: ByteArray,
     ) {
-        val bytes =
-            ByteBuffer
-                .allocate(HEADER_SIZE)
-                .putInt(header.sequence)
-                .putLong(header.captureTimestampUs)
-                .put((if (header.isKeyframe) FLAG_KEYFRAME else 0).toByte())
-                .putInt(header.payloadLength)
-        out.write(bytes.array())
+        out.write(header(header))
         out.write(payload, 0, header.payloadLength)
         out.flush()
     }
 
     /** Membaca satu frame ke [buffer]. Mengembalikan null hanya bila stream berakhir tepat di batas frame. */
-    fun read(
+    internal fun read(
         input: InputStream,
         buffer: ByteArray,
     ): FrameHeader? {

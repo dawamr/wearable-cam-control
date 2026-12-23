@@ -81,13 +81,14 @@ internal class ScreenShare(
     fun serve(
         profile: VideoProfile,
         connection: Connection,
+        sessionKey: ByteArray,
     ) {
         val closed = CountDownLatch(1)
         val next =
             synchronized(lock) {
                 sender?.close()
                 owner = connection
-                VideoSender(profile, this, connection.output) {
+                VideoSender(profile, this, connection.output, sessionKey) {
                     connection.close()
                     released(connection)
                     closed.countDown()

@@ -1,13 +1,15 @@
 package dev.foldcam.remote.media
 
-import dev.foldcam.remote.protocol.FrameCodec
+import dev.foldcam.remote.protocol.FrameCipher
 import dev.foldcam.remote.protocol.FrameHeader
 import dev.foldcam.remote.protocol.VideoProfile
 import dev.foldcam.remote.transport.Connection
+import dev.foldcam.remote.transport.Secured
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,6 +23,8 @@ class VideoReceiverTest {
     private val ended = CountDownLatch(1)
     private val decoded = CopyOnWriteArrayList<Long>()
     private var released = false
+    private val key = ByteArray(32) { 7 }
+    private val sealer = FrameCipher(key)
 
     private val decoder =
         object : FrameDecoder {
@@ -36,7 +40,7 @@ class VideoReceiverTest {
         }
 
     private fun receiver() =
-        VideoReceiver(link, VideoProfile.WIFI, onFps = {}) {
+        VideoReceiver(Secured(link, key), VideoProfile.WIFI, onFps = {}) {
             ends.add(it)
             ended.countDown()
         }
@@ -44,7 +48,8 @@ class VideoReceiverTest {
     private fun send(
         timestamp: Long,
         keyframe: Boolean,
-    ) = FrameCodec.write(phone, FrameHeader(timestamp.toInt(), timestamp, keyframe, 1), byteArrayOf(1))
+        cipher: FrameCipher = sealer,
+    ) = cipher.write(phone, FrameHeader(timestamp.toInt(), timestamp, keyframe, 1), byteArrayOf(1))
 
     @Test
     fun receiverReportsEndOnceWhenStreamCloses() {
@@ -72,6 +77,20 @@ class VideoReceiverTest {
         assertEquals(listOf(2L, 3L), decoded.toList())
         receiver.close()
         assertTrue(released)
+    }
+
+    // Orang di jaringan yang sama tidak boleh bisa menyisipkan gambar ke jam.
+    @Test
+    fun aPictureSealedWithAnotherKeyEndsTheStreamUndecoded() {
+        val receiver = receiver()
+        receiver.setTarget { decoder }
+
+        send(1, keyframe = true, cipher = FrameCipher(ByteArray(32)))
+
+        assertTrue(ended.await(2, TimeUnit.SECONDS))
+        assertTrue(ends.single() is IOException)
+        assertTrue(decoded.isEmpty())
+        receiver.close()
     }
 
     @Test

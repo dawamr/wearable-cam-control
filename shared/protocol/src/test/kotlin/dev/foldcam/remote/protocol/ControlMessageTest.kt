@@ -15,8 +15,8 @@ class ControlMessageTest {
     }
 
     @Test
-    fun protocolVersionIsFour() {
-        assertEquals(4, PROTOCOL_VERSION)
+    fun protocolVersionIsFive() {
+        assertEquals(5, PROTOCOL_VERSION)
     }
 
     @Test

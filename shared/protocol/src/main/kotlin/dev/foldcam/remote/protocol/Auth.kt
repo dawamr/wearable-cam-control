@@ -42,6 +42,9 @@ object Auth {
         phoneNonce: String,
     ): String = hmac(key, "watch|$channel|$watchNonce|$phoneNonce").base64()
 
+    /** Kunci enkripsi video, dipisah dari kunci penanda walau berasal dari kunci sesi yang sama. */
+    internal fun videoKey(sessionKey: ByteArray): ByteArray = hmac(sessionKey, "video")
+
     fun sessionKey(
         key: ByteArray,
         channel: Channel,

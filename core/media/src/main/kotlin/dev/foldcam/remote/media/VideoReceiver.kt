@@ -1,10 +1,11 @@
 package dev.foldcam.remote.media
 
 import android.view.Surface
+import dev.foldcam.remote.protocol.FrameCipher
 import dev.foldcam.remote.protocol.FrameCodec
 import dev.foldcam.remote.protocol.FrameHeader
 import dev.foldcam.remote.protocol.VideoProfile
-import dev.foldcam.remote.transport.Connection
+import dev.foldcam.remote.transport.Secured
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -22,16 +23,18 @@ internal interface FrameDecoder {
 }
 
 /**
- * Membaca frame dari [connection] dan menampilkannya di Surface yang diberikan lewat [setSurface].
+ * Membaca frame terenkripsi dari [video] dan menampilkannya di Surface yang diberikan lewat [setSurface].
  * [onEnd] dipanggil paling banyak sekali bila stream berakhir sendiri (null bila ditutup rapi oleh HP);
  * tidak dipanggil setelah [close]. Callback datang dari thread penerima.
  */
 class VideoReceiver(
-    private val connection: Connection,
+    video: Secured,
     private val profile: VideoProfile,
     private val onFps: (Int) -> Unit,
     private val onEnd: (Throwable?) -> Unit,
 ) : Closeable {
+    private val connection = video.connection
+    private val cipher = FrameCipher(video.sessionKey)
     private val lock = Any()
     private val meter = FpsMeter()
     private val finished = AtomicBoolean()
@@ -83,7 +86,7 @@ class VideoReceiver(
             try {
                 val input = connection.input.buffered(RECEIVE_BUFFER)
                 while (!finished.get()) {
-                    val header = FrameCodec.read(input, buffer) ?: break
+                    val header = cipher.read(input, buffer) ?: break
                     show(header, buffer)
                 }
                 null

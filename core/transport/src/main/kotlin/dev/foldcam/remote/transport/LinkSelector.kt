@@ -12,13 +12,14 @@ private const val WELCOME_TIMEOUT_MS = 5_000L
 
 data class Link(
     val transport: TransportKind,
-    val video: Connection,
+    /** Sambungan video dan kuncinya; gambar di dalamnya selalu terenkripsi. */
+    val video: Secured,
     val control: ControlClient,
     /** Alamat Wi-Fi yang diumumkan HP, juga saat jalurnya Bluetooth. */
     val host: String? = null,
 ) : Closeable {
     override fun close() {
-        video.close()
+        video.connection.close()
         control.close()
     }
 }
@@ -47,7 +48,7 @@ class LinkSelector(
             val result =
                 link ?: Link(
                     TransportKind.BLUETOOTH,
-                    connectors.bluetoothVideo(phone).connection,
+                    connectors.bluetoothVideo(phone),
                     ControlClient(control, signer),
                     host,
                 )
@@ -62,14 +63,14 @@ class LinkSelector(
         phone: PhoneId,
         host: String,
     ): Link? {
-        var video: Connection? = null
+        var video: Secured? = null
         return try {
-            video = connectors.tcpVideo(phone, host).connection
+            video = connectors.tcpVideo(phone, host)
             val control = connectors.tcpControl(phone, host)
             val signer = LineSigner(control.sessionKey, Side.WATCH)
             Link(TransportKind.WIFI, video, ControlClient(control.connection, signer), host)
         } catch (_: IOException) {
-            video?.close()
+            video?.connection?.close()
             null
         }
     }

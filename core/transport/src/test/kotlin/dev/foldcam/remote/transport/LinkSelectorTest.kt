@@ -4,6 +4,7 @@ import dev.foldcam.remote.design.TransportKind
 import dev.foldcam.remote.protocol.ControlMessage
 import dev.foldcam.remote.protocol.LineSigner
 import dev.foldcam.remote.protocol.Side
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -72,7 +73,9 @@ class LinkSelectorTest {
         val link = LinkSelector(connectors).open(phoneId)
 
         assertEquals(TransportKind.WIFI, link.transport)
-        assertSame(connectors.tcpVideo.connection, link.video)
+        assertSame(connectors.tcpVideo.connection, link.video.connection)
+        // Kunci sambungan video ikut dibawa: tanpanya gambar tidak bisa dibuka.
+        assertArrayEquals(key, link.video.sessionKey)
         assertEquals(listOf("10.0.0.2"), connectors.hosts)
         assertEquals("10.0.0.2", link.host)
         // Kanal Bluetooth yang dibiarkan terbuka bisa membekukan preview Wi-Fi.
@@ -90,7 +93,7 @@ class LinkSelectorTest {
         val link = LinkSelector(connectors).open(phoneId)
 
         assertEquals(TransportKind.BLUETOOTH, link.transport)
-        assertSame(connectors.btVideo.connection, link.video)
+        assertSame(connectors.btVideo.connection, link.video.connection)
         assertTrue(!connectors.control.closed)
     }
 

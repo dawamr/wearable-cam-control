@@ -36,7 +36,7 @@ Aplikasi ini tidak memakai izin kamera atau mikrofon.
 - Tiap sambungan kedua sisi saling membuktikan memegang kunci, dan tiap pesan kontrol ditandai, sehingga orang lain di jaringan yang sama tidak bisa menekan shutter.
 - Port di HP hanya melayani sambungan yang datang lewat Wi-Fi (bukan seluler atau VPN). Yang belum membuktikan kunci diputus sesudah 5 detik, dan hanya 4 yang boleh menunggu sekaligus per port.
 - Kunci pasangan tersimpan di data privat aplikasi dan tidak ikut cadangan cloud maupun pemindahan ke HP baru.
-- **Preview lewat Wi-Fi tidak dienkripsi.** Orang yang bisa menyadap jaringan Wi-Fi yang sama bisa melihat gambar layar HP selama sesi. Di jaringan yang tidak dipercaya, matikan Wi-Fi jam supaya preview lewat Bluetooth.
+- Gambar preview dienkripsi (AES-256-GCM) dengan kunci baru tiap sambungan; gambar yang diubah, diulang, atau disisipkan memutus sambungan. Orang di jaringan yang sama masih bisa melihat bahwa ada sambungan, seberapa banyak datanya, dan isi pesan kontrol (mode, zoom, shutter), tetapi tidak bisa mengubahnya.
 
 ## Memasang APK di luar Play Store
 

@@ -1,7 +1,7 @@
 package dev.foldcam.remote.media
 
 import android.view.Surface
-import dev.foldcam.remote.protocol.FrameCodec
+import dev.foldcam.remote.protocol.FrameCipher
 import dev.foldcam.remote.protocol.VideoProfile
 import java.io.BufferedOutputStream
 import java.io.Closeable
@@ -20,15 +20,18 @@ interface VirtualScreen {
 }
 
 /**
- * Mengirim [screen] ke [out] sebagai H.264 sampai [close] atau sampai [out] gagal.
+ * Mengirim [screen] ke [out] sebagai H.264 terenkripsi sampai [close] atau sampai [out] gagal.
  * [onClosed] dipanggil tepat sekali; pemanggil menutup sambungannya di situ.
  */
 class VideoSender(
     profile: VideoProfile,
     private val screen: VirtualScreen,
     private val out: OutputStream,
+    /** Kunci sesi sambungan [out]; satu pengirim per sambungan. */
+    sessionKey: ByteArray,
     private val onClosed: () -> Unit,
 ) : Closeable {
+    private val cipher = FrameCipher(sessionKey)
     private val lock = Any()
     private val closed = AtomicBoolean()
     private val sent = AtomicInteger()
@@ -79,7 +82,7 @@ class VideoSender(
         try {
             while (!closed.get()) {
                 val frame = queue.take()
-                FrameCodec.write(buffered, frame.header, frame.data)
+                cipher.write(buffered, frame.header, frame.data)
                 sent.incrementAndGet()
                 queue.recycle(frame)
             }
