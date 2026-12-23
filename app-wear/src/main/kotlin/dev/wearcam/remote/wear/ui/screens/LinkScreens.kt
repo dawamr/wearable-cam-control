@@ -36,7 +36,6 @@ import dev.wearcam.remote.wear.ui.state.LinkProblem
 import dev.wearcam.remote.wear.ui.state.WatchUiState
 import kotlinx.coroutines.delay
 
-private const val DIM = 0.72f
 private const val SPIN_ARC = 0.24f
 private const val DOUBLE_BUZZ_GAP_MS = 150L
 
@@ -148,6 +147,7 @@ fun DisconnectedScreen(
     retrying: Boolean,
     recording: Boolean,
     recordingUnconfirmed: Boolean,
+    cameraOpen: Boolean,
     onReconnect: () -> Unit,
 ) {
     val host = LocalView.current
@@ -157,7 +157,7 @@ fun DisconnectedScreen(
             delay(DOUBLE_BUZZ_GAP_MS)
         }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = DIM)))
+    Box(Modifier.fillMaxSize().background(lastFrameBackdrop(cameraOpen)))
     if (retrying) Searching()
     Centered {
         Title(stringResource(R.string.disconnected_title))

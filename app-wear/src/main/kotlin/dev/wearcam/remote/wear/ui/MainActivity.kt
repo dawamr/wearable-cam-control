@@ -228,6 +228,7 @@ private fun WatchScreen(
                         state.retrying,
                         recording,
                         state.recordingUnconfirmed,
+                        state.last.cameraOpen,
                     ) { act(WatchAction.Reconnect) }
                 }
                 else -> Unit

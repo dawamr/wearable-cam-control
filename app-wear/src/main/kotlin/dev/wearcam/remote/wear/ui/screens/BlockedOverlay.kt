@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -22,12 +21,10 @@ import dev.wearcam.remote.design.WearCamColors
 import dev.wearcam.remote.wear.R
 import dev.wearcam.remote.wear.ui.state.Viewfinder
 
-private const val DIM = 0.72f
-
 /** Kamera tidak bisa dipakai: satu pesan, tanpa tombol yang mati. Rekaman yang belum dibantah tetap tampil. */
 @Composable
 fun BlockedOverlay(view: Viewfinder) {
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = DIM))) {
+    Box(Modifier.fillMaxSize().background(lastFrameBackdrop(cameraOpen = false))) {
         TopStatus(view, Modifier.align(Alignment.TopCenter).topRow(STATUS_CENTER))
         view.recordingSeconds?.let { RecPill(it, Modifier.align(Alignment.TopCenter).topRow(MODE_CENTER)) }
         Column(
