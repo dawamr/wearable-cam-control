@@ -80,18 +80,25 @@ cmd_release() {
         restore_version
         die "make check gagal; version.properties dikembalikan"
     fi
+    # (5) pastikan kedua APK bertanda dan sidik jarinya sama dengan README.md.
+    PHONE_APK="$ROOT/app-phone/build/outputs/apk/release/app-phone-release.apk"
+    WEAR_APK="$ROOT/app-wear/build/outputs/apk/release/app-wear-release.apk"
+    # Hapus APK lama dari build sebelumnya agar APK yang tidak dibangun ulang
+    # tidak lolos dari periksa checksum.
+    rm -f "$PHONE_APK" "$WEAR_APK"
     if ! (cd "$ROOT" && ./scripts/gw assembleRelease); then
         restore_version
         die "build rilis gagal; version.properties dikembalikan"
     fi
-
-    # (5) pastikan kedua APK bertanda dan sidik jarinya sama dengan README.md.
-    PHONE_APK="$ROOT/app-phone/build/outputs/apk/release/app-phone-release.apk"
-    WEAR_APK="$ROOT/app-wear/build/outputs/apk/release/app-wear-release.apk"
     for apk in "$PHONE_APK" "$WEAR_APK"; do
         [ -f "$apk" ] || { restore_version; die "APK rilis tidak ditemukan: $apk"; }
-        FP=$(cd "$ROOT" && "$APKSIGNER" verify --print-certs "$apk" 2>/dev/null \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')
+        if ! (cd "$ROOT" && "$APKSIGNER" verify --print-certs "$apk" >"$ROOT/.apksigner.out" 2>/dev/null); then
+            rm -f "$ROOT/.apksigner.out"
+            restore_version
+            die "apksigner verify gagal untuk $apk"
+        fi
+        FP=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$ROOT/.apksigner.out" | head -n 1 | tr -d ':' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')
+        rm -f "$ROOT/.apksigner.out"
         [ "$FP" = "$EXPECTED_FINGERPRINT" ] || { restore_version; die "sidik jari $apk tidak cocok: $FP"; }
     done
 
@@ -120,6 +127,7 @@ cmd_publish() {
     git -C "$ROOT" rev-parse -q --verify "refs/tags/$TAG" >/dev/null || die "tag $TAG belum ada"
     [ -d "$APK_DIR" ] || die "APK untuk $TAG belum ada di $APK_DIR (jalankan make release dulu)"
     (cd "$APK_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "checksum di $APK_DIR tidak cocok"
+    TAG_COMMIT=$(git -C "$ROOT" rev-parse "$TAG^{commit}")
     TAG_COMMIT=$(git -C "$ROOT" rev-parse "$TAG^{commit}")
     git -C "$ROOT" fetch origin main --quiet
     git -C "$ROOT" merge-base --is-ancestor "$TAG_COMMIT" origin/main \

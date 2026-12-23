@@ -111,6 +111,22 @@ git rev-parse -q --verify refs/tags/v0.1.1 >/dev/null && ok || bad "tag v0.1.1 t
 expect_fail sh scripts/release.sh release
 version_is 0.1.1
 
+# --- release: verifier gagal meski mencetak fingerprint yang cocok ---
+cat > bin/apksigner <<EOF
+#!/bin/sh
+echo "Signer #1 certificate SHA-256 digest: $FP"
+exit 1
+EOF
+chmod +x bin/apksigner
+expect_fail env BUMP=minor sh scripts/release.sh release
+version_is 0.1.1
+git rev-parse -q --verify refs/tags/v0.2.0 >/dev/null 2>&1 && bad "tag v0.2.0 dibuat saat apksigner gagal" || ok
+cat > bin/apksigner <<EOF
+#!/bin/sh
+echo "Signer #1 certificate SHA-256 digest: $FP"
+EOF
+chmod +x bin/apksigner
+
 # --- release: gagal di make check mengembalikan version.properties, tanpa tag ---
 printf 'VERSION=0.1.1\n' > version.properties
 commit_all "release: v0.1.1"
@@ -136,6 +152,11 @@ git ls-remote --tags origin | grep -q v0.1.1 && ok || bad "tag v0.1.1 tidak dido
 
 # --- publish: checksum rusak ---
 printf 'abc\n' > Artifacts/release/v0.1.1/SHA256SUMS
+expect_fail sh scripts/release.sh publish
+
+# --- publish: APK usang (checksum sudah tidak cocok dengan SHA256SUMS) ---
+git rev-parse -q --verify refs/tags/v0.1.1 >/dev/null 2>&1 || git tag -f v0.1.1 HEAD >/dev/null
+printf 'bumbu\n' >> Artifacts/release/v0.1.1/wearcam-phone-0.1.1.apk
 expect_fail sh scripts/release.sh publish
 
 echo "PASS=$PASS FAIL=$FAIL"
