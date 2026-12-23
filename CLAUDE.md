@@ -24,6 +24,8 @@ The phone owns the camera state: it reads the camera app's accessibility tree ev
 
 v0.1 targets two phones: Oppo Find N3 and Meizu 20 Infinity (Flyme camera, shutter must be touched rather than clicked, and the app must be allowed to run in the background). Brand differences live in `CameraProfile` in `:core:camera`; its package list must match `res/xml/shutter_service.xml`.
 
+Release APKs are signed from `~/.android-signing/release.properties` (outside the repo; never read it into output, never commit a keystore). The certificate fingerprint is in `README.md`; the key is not tied to the app ID or name. A release APK cannot be installed over a debug build.
+
 `scripts/gw` runs the wrapper with Android Studio's JDK 21 (the system JDK is 25). `local.properties` (not committed) holds `sdk.dir`.
 
 Install with `adb -s <serial> install -r app-wear/build/outputs/apk/debug/app-wear-debug.apk` (phone: `app-phone/...`). Use the Homebrew `adb` rather than `installDebug`, so the adb server does not change version and drop the wireless watch.

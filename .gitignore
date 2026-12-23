@@ -14,3 +14,9 @@ local.properties
 .idea/
 *.iml
 .superpowers/
+
+# Kunci tanda tangan: tidak pernah di repo.
+*.jks
+*.keystore
+*.p12
+release.properties

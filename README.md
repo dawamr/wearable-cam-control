@@ -46,11 +46,23 @@ FoldCam memakai rekam layar dan Aksesibilitas, gabungan yang juga dipakai malwar
 - Bila diunduh lewat browser atau aplikasi pesan, Play Protect bisa [memblokir pemasangan](https://developers.google.com/android/play-protect/warning-dev-guidance) aplikasi yang memakai Aksesibilitas.
 - Bila sakelar Aksesibilitas tidak bisa dinyalakan, Android menerapkan [setelan terbatas](https://support.google.com/android/answer/12623953). Google menyarankan membukanya hanya bila kamu percaya pembuat aplikasinya.
 
+## Memeriksa keaslian APK rilis
+
+APK rilis resmi ditandatangani dengan sertifikat bersidik jari SHA-256:
+
+```
+F0:6F:77:F2:7C:65:CC:3E:E8:80:34:99:8C:66:D8:2B:09:F9:55:A0:FE:98:6F:A0:D0:45:24:F8:C6:41:8E:90
+```
+
+Periksa dengan `apksigner verify --print-certs nama.apk` (ada di Android SDK build-tools). Bila sidik jarinya berbeda, APK itu bukan dari pembuat proyek ini. APK rilis tidak bisa dipasang menimpa build debug: copot dulu, lalu pasangkan ulang.
+
 ## Membangun
 
 ```bash
 ./scripts/gw assembleDebug
 ```
+
+`assembleRelease` menandatangani APK bila ada `~/.android-signing/release.properties` (atau berkas yang ditunjuk `RELEASE_SIGNING_PROPERTIES`) berisi `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword`. Tanpa berkas itu APK rilis tidak bertanda. Kunci dan kata sandi tidak pernah masuk repo.
 
 - Kebutuhan produk: [docs/PRD.md](docs/PRD.md)
 - Desain dan rencana: [docs/superpowers](docs/superpowers)
