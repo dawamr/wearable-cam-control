@@ -44,11 +44,40 @@ printf '#!/bin/sh\nmkdir -p app-phone/build/outputs/apk/release app-wear/build/o
 chmod +x scripts/gw
 printf '#!/bin/sh\necho "gh: $*" >> "$GH_LOG"\n' > bin/gh
 chmod +x bin/gh
+
+# keytool palsu: AAB apa pun dianggap bertanda dengan sidik jari yang
+# diharapkan; bila berkas marker ada, AAB dianggap tidak bertanda / salah FP.
+cat > bin/keytool <<'EOF'
+#!/bin/sh
+AAB=""
+prev=""
+for a in "$@"; do
+  [ "$prev" = "-jarfile" ] && AAB="$a"
+  prev="$a"
+done
+if [ -f "$KEYTOOL_UNSIGNED_MARKER" ]; then
+  echo "unsigned jar file" >&2
+  exit 1
+fi
+if [ -f "$KEYTOOL_WRONGFP_MARKER" ]; then
+  echo "SHA-256: AA:BB:CC:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00"
+  exit 0
+fi
+echo "SHA-256: F0:6F:77:F2:7C:65:CC:3E:E8:80:34:99:8C:66:D8:2B:09:F9:55:A0:FE:98:6F:A0:D0:45:24:F8:C6:41:8E:90"
+EOF
+chmod +x bin/keytool
+printf '#!/bin/sh\nexit 0\n' > bin/jarsigner
+chmod +x bin/jarsigner
 mkdir -p "$TMP/.android-signing"
 : > "$TMP/.android-signing/release.keystore"
-mkdir -p app-phone/build/outputs/apk/release app-wear/build/outputs/apk/release
+mkdir -p app-phone/build/outputs/apk/release app-wear/build/outputs/apk/release app-phone/build/outputs/bundle/release app-wear/build/outputs/bundle/release
 : > app-phone/build/outputs/apk/release/app-phone-release.apk
 : > app-wear/build/outputs/apk/release/app-wear-release.apk
+: > app-phone/build/outputs/bundle/release/app-phone-release.aab
+: > app-wear/build/outputs/bundle/release/app-wear-release.aab
+# gw palsu juga harus bisa bundleRelease.
+printf '#!/bin/sh\nmkdir -p app-phone/build/outputs/apk/release app-wear/build/outputs/apk/release app-phone/build/outputs/bundle/release app-wear/build/outputs/bundle/release && : > app-phone/build/outputs/apk/release/app-phone-release.apk && : > app-wear/build/outputs/apk/release/app-wear-release.apk && : > app-phone/build/outputs/bundle/release/app-phone-release.aab && : > app-wear/build/outputs/bundle/release/app-wear-release.aab\n' > scripts/gw
+chmod +x scripts/gw
 git add -A
 git -c user.email=t@t -c user.name=t commit -qm init
 git init -q --bare "$TMP/origin.git"
@@ -58,6 +87,9 @@ git remote add origin "$TMP/origin.git"
 export HOME="$TMP"
 export PATH="$REPO/bin:$PATH"
 export APKSIGNER="$REPO/bin/apksigner"
+# KEYTOOL/JARSIGNER palsu: release.sh memakai env ini bila diatur.
+export KEYTOOL="$REPO/bin/keytool"
+export JARSIGNER="$REPO/bin/jarsigner"
 export GH_LOG="$TMP/gh.log"
 : > "$GH_LOG"
 
@@ -134,7 +166,7 @@ printf 'check:\n\t@false\n' > Makefile
 commit_all "check gagal"
 # Commit dummy membuat tag v0.1.1 menunjuk commit lama; pindahkan agar
 # commit bertag ada di main tapi belum di origin/main untuk tes publish.
-git tag -f v0.1.1 HEAD >/dev/null
+git tag -f -a v0.1.1 -m v0.1.1 HEAD >/dev/null
 expect_fail env BUMP=minor sh scripts/release.sh release
 version_is 0.1.1
 git rev-parse -q --verify refs/tags/v0.2.0 >/dev/null 2>&1 && bad "tag v0.2.0 dibuat saat check gagal" || ok
@@ -149,6 +181,46 @@ git push -q origin main
 expect_ok sh scripts/release.sh publish
 grep -q "release create v0.1.1 --draft" "$GH_LOG" && ok || bad "gh tanpa --draft: $(cat "$GH_LOG")"
 git ls-remote --tags origin | grep -q v0.1.1 && ok || bad "tag v0.1.1 tidak didorong"
+
+# --- bundle: tolak tanpa tag, pohon kotor, HEAD bukan commit bertag ---
+# Tag menunjuk commit "check jalan lagi"; HEAD sama, jadi pindahkan tag dulu.
+git tag -f v0.1.1 HEAD~1 >/dev/null
+expect_fail sh scripts/release.sh bundle
+git tag -f -a v0.1.1 -m v0.1.1 HEAD >/dev/null
+git push -q -f origin v0.1.1
+git push -q origin main
+echo x >> version.properties
+expect_fail sh scripts/release.sh bundle
+git checkout -q version.properties
+expect_ok sh scripts/release.sh bundle
+
+# --- bundle sukses: AAB di Artifacts, masuk SHA256SUMS ---
+expect_ok sh scripts/release.sh bundle
+[ -f Artifacts/release/v0.1.1/wearcam-phone-0.1.1.aab ] && ok || bad "AAB phone tidak ada"
+[ -f Artifacts/release/v0.1.1/wearcam-wear-0.1.1.aab ] && ok || bad "AAB wear tidak ada"
+grep -q "wearcam-phone-0.1.1.aab" Artifacts/release/v0.1.1/SHA256SUMS && ok || bad "AAB tidak masuk SHA256SUMS"
+(cd Artifacts/release/v0.1.1 && shasum -a 256 -c SHA256SUMS >/dev/null) && ok || bad "SHA256SUMS setelah bundle"
+
+# --- publish dengan AAB di folder: tetap sukses, hanya APK yang diunggah ---
+rm -f Artifacts/release/v0.1.1/gh.log "$GH_LOG"
+expect_ok sh scripts/release.sh publish
+PUBLISHED=$(cat "$GH_LOG")
+echo "$PUBLISHED" | grep -q "wearcam-phone-0.1.1.apk" && ok || bad "APK tidak diunggah: $PUBLISHED"
+echo "$PUBLISHED" | grep -q "\.aab" && bad "AAB ikut diunggah: $PUBLISHED" || ok
+echo "$PUBLISHED" | grep -q "SHA256SUMS" && ok || bad "SHA256SUMS tidak diunggah"
+
+# --- bundle: AAB tidak bertanda gagal ---
+touch "$TMP/unsigned.marker"
+export KEYTOOL_UNSIGNED_MARKER="$TMP/unsigned.marker"
+rm -f Artifacts/release/v0.1.1/wearcam-phone-0.1.1.aab
+expect_fail sh scripts/release.sh bundle
+rm -f "$KEYTOOL_UNSIGNED_MARKER"
+
+# --- bundle: sidik jari AAB salah gagal ---
+touch "$TMP/wrongfp.marker"
+export KEYTOOL_WRONGFP_MARKER="$TMP/wrongfp.marker"
+expect_fail sh scripts/release.sh bundle
+rm -f "$KEYTOOL_WRONGFP_MARKER"
 
 # --- publish: checksum rusak ---
 printf 'abc\n' > Artifacts/release/v0.1.1/SHA256SUMS

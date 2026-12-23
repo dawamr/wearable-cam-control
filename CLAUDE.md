@@ -38,7 +38,7 @@ Both are written in Indonesian. App UI strings must ship in Indonesian and Engli
 
 ## Product
 
-**WearCam** (package ID `dev.wearcam.remote`, settled 2026-12-23) turns a Galaxy Watch 7 into a live viewfinder and remote for the **stock camera app** on an Oppo Find N3 Fold. MIT, distributed as APKs through GitHub Releases, not the Play Store.
+**WearCam** (package ID `dev.wearcam.remote`, settled 2026-12-23) turns a Galaxy Watch 7 into a live viewfinder and remote for the **stock camera app** on an Oppo Find N3 Fold. MIT, distributed through GitHub Releases (APKs) and the Play Store (AABs, uploaded manually).
 
 The defining constraint: the app never opens the camera. It mirrors the screen while the Oppo camera app runs and presses that app's buttons, so Hasselblad processing and Oppo modes are kept. A CameraX/Camera2 replacement is a non-goal, and neither app needs camera or microphone permission.
 

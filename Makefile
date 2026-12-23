@@ -3,7 +3,7 @@ SHELL := /bin/sh
 
 .DEFAULT_GOAL := help
 
-.PHONY: help version debug check release publish clean-artifacts
+.PHONY: help version debug check release publish bundle clean-artifacts
 
 help:
 	@echo "Perintah:"
@@ -12,6 +12,7 @@ help:
 	@echo "  make check            tes, ktlint, detekt, lint"
 	@echo "  make release BUMP=patch|minor|major  build rilis bertanda lokal"
 	@echo "  make publish          push tag dan buat draf rilis GitHub"
+	@echo "  make bundle           AAB bertanda untuk Play Store (unggah manual)"
 	@echo "  make clean-artifacts  hapus Artifacts/debug/"
 
 version:
@@ -36,6 +37,9 @@ release:
 
 publish:
 	@scripts/release.sh publish
+
+bundle:
+	@scripts/release.sh bundle
 
 clean-artifacts:
 	rm -rf Artifacts/debug

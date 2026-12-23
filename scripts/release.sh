@@ -8,6 +8,13 @@ VERSION_FILE="$ROOT/version.properties"
 APKSIGNER="${APKSIGNER:-$HOME/Library/Android/sdk/build-tools/36.0.0/apksigner}"
 command -v "$APKSIGNER" >/dev/null || APKSIGNER="$(command -v apksigner || true)"
 [ -n "$APKSIGNER" ] || die "apksigner tidak ditemukan (Android SDK build-tools)"
+# jarsigner dan keytool dari JDK yang sama dengan scripts/gw (Android Studio JBR),
+# bisa ditimpa lewat JARSIGNER/KEYTOOL untuk pengujian.
+JARSIGNER="${JARSIGNER:-${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}/bin/jarsigner}"
+KEYTOOL="${KEYTOOL:-${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}/bin/keytool}"
+command -v "$JARSIGNER" >/dev/null 2>&1 || JARSIGNER="$(command -v jarsigner || true)"
+command -v "$KEYTOOL" >/dev/null 2>&1 || KEYTOOL="$(command -v keytool || true)"
+[ -n "$JARSIGNER" ] && [ -n "$KEYTOOL" ] || die "jarsigner/keytool tidak ditemukan (JDK)"
 # Sidik jari sertifikat rilis; harus sama dengan yang di README.md.
 EXPECTED_FINGERPRINT="F0:6F:77:F2:7C:65:CC:3E:E8:80:34:99:8C:66:D8:2B:09:F9:55:A0:FE:98:6F:A0:D0:45:24:F8:C6:41:8E:90"
 KEYSTORE_DIR="${HOME}/.android-signing"
@@ -41,11 +48,14 @@ bump_version() {
 version_code() {
     echo $(( $(echo "$1" | cut -d. -f1) * 10000 + $(echo "$1" | cut -d. -f2) * 100 + $(echo "$1" | cut -d. -f3) ))
 }
+# versionCode untuk Play: HP kelipatan 10, jam +1 (0.1.0 -> 1000 dan 1001).
+play_version_code() { echo $(( $(version_code "$1") * 10 + $2 )); }
 
 cmd_version() {
     read_version
     echo "version:    $VERSION"
     echo "versionCode: $(version_code "$VERSION")"
+    echo "versionCode Play: HP $(play_version_code "$VERSION" 0), jam $(play_version_code "$VERSION" 1)"
     LAST_TAG=$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null || echo "(belum ada tag)")
     echo "tag terakhir: $LAST_TAG"
 }
@@ -150,15 +160,51 @@ cmd_publish() {
     git -C "$ROOT" merge-base --is-ancestor "$TAG_COMMIT" origin/main \
         || die "commit $TAG_COMMIT belum ada di origin/main; dorong main dulu"
     # Dorong tag dan buat draf rilis GitHub. Tidak pernah menerbitkan.
+    # AAB di folder yang sama tidak diunggah ke GitHub.
     git -C "$ROOT" push origin "$TAG"
     (cd "$APK_DIR" && gh release create "$TAG" --draft --title "$TAG" \
         --generate-notes wearcam-phone-*.apk wearcam-wear-*.apk SHA256SUMS)
     echo "draf rilis $TAG dibuat di GitHub"
 }
 
+# AAB bertanda untuk Play Store (unggah tetap manual). Hanya untuk versi yang
+# sudah bertag, dari commit bertag itu, pohon bersih. AAB tidak diunggah GitHub.
+cmd_bundle() {
+    read_version
+    TAG="v$VERSION"
+    # Penolakan: tag ada, pohon bersih, HEAD adalah commit bertag itu.
+    git -C "$ROOT" rev-parse -q --verify "refs/tags/$TAG" >/dev/null || die "tag $TAG belum ada; jalankan make release dulu"
+    [ -z "$(git -C "$ROOT" status --porcelain)" ] || die "pohon git belum bersih; commit atau simpan dulu perubahanmu"
+    [ "$(git -C "$ROOT" rev-parse HEAD)" = "$(git -C "$ROOT" rev-parse "$TAG^{commit}")" ] \
+        || die "HEAD bukan commit $TAG; checkout $TAG dulu"
+    # Bangun AAB dari commit bertag (pohon bersih, jadi sama dengan tag).
+    if ! (cd "$ROOT" && ./scripts/gw bundleRelease); then
+        die "build AAB gagal"
+    fi
+    PHONE_AAB="$ROOT/app-phone/build/outputs/bundle/release/app-phone-release.aab"
+    WEAR_AAB="$ROOT/app-wear/build/outputs/bundle/release/app-wear-release.aab"
+    # Tanda tangan AAB diverifikasi lewat sidik jari sertifikat (apksigner
+    # tidak memverifikasi AAB); bundle yang tidak bertanda gagal di sini.
+    for aab in "$PHONE_AAB" "$WEAR_AAB"; do
+        [ -f "$aab" ] || die "AAB tidak ditemukan: $aab"
+        CERT="$("$KEYTOOL" -printcert -jarfile "$aab" 2>/dev/null | grep -i 'SHA-256:' | head -n 1 \
+            | sed 's/.*SHA-256: *//; s/ .*//' | tr -d ':' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')"
+        [ "$CERT" = "$EXPECTED_FINGERPRINT" ] || die "sidik jari $aab tidak cocok atau tidak bertanda: $CERT"
+    done
+    OUT="$ROOT/Artifacts/release/v$VERSION"
+    mkdir -p "$OUT"
+    cp -f "$PHONE_AAB" "$OUT/wearcam-phone-$VERSION.aab"
+    cp -f "$WEAR_AAB" "$OUT/wearcam-wear-$VERSION.aab"
+    # SHA256SUMS mencakup AAB juga; make publish tetap hanya mengunggah APK.
+    (cd "$OUT" && shasum -a 256 wearcam-phone-*.apk wearcam-wear-*.apk wearcam-phone-*.aab wearcam-wear-*.aab > SHA256SUMS)
+    echo "AAB v$VERSION siap di $OUT"
+    echo "unggah ke Play secara manual"
+}
+
 case "${1:-}" in
     version) cmd_version ;;
     release) cmd_release ;;
     publish) cmd_publish ;;
-    *) die "pakai: $0 version|release|publish" ;;
+    bundle) cmd_bundle ;;
+    *) die "pakai: $0 version|release|publish|bundle" ;;
 esac

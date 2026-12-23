@@ -40,6 +40,8 @@ Aplikasi ini tidak memakai izin kamera atau mikrofon.
 
 ## Memasang APK di luar Play Store
 
+WearCam juga dibagikan sebagai APK di luar Play Store.
+
 WearCam memakai rekam layar dan Aksesibilitas, gabungan yang juga dipakai malware, jadi Android bisa curiga. Itu wajar. Pasang hanya APK yang kamu percaya sumbernya, atau bangun sendiri dari kode ini.
 
 - `adb install` adalah cara yang paling sedikit hambatannya.
@@ -64,10 +66,11 @@ make debug            # kedua APK debug ke Artifacts/debug/
 make check            # tes, ktlint, detekt, lint
 make release BUMP=patch|minor|major  # build rilis bertanda lokal
 make publish          # push tag dan buat draf rilis GitHub
+make bundle           # AAB bertanda untuk Play Store (unggah manual)
 make clean-artifacts  # hapus Artifacts/debug/
 ```
 Semua APK hasil build ada di `Artifacts/` (diabaikan git): `debug/` untuk build debug (diberi akhiran `-dirty` bila pohon belum bersih) dan `release/v<versi>/` untuk rilis beserta `SHA256SUMS`.
-Versi hidup di `version.properties` di akar repo (`VERSION=0.1.0`, satu-satunya sumber). `versionName` = VERSION; `versionCode` = mayor×10000 + minor×100 + patch. `make release` menolak pohon git yang belum bersih, tag yang sudah ada, atau kunci yang hilang; gagal di langkah mana pun mengembalikan `version.properties` tanpa commit dan tanpa tag. `make publish` menolak bila tag atau APK belum ada, checksum tidak cocok, atau commit bertag belum ada di `origin/main`, lalu mendorong tag dan membuat **draf** rilis GitHub berisi APK dan `SHA256SUMS` (tidak pernah menerbitkan).
+Versi hidup di `version.properties` di akar repo (`VERSION=0.1.0`, satu-satunya sumber). `versionName` = VERSION; `versionCode` = (mayor×10000 + minor×100 + patch)×10, ditambah 1 untuk modul jam (0.1.0 → 1000 dan 1001) agar Play menerima keduanya. `make release` menolak pohon git yang belum bersih, tag yang sudah ada, atau kunci yang hilang; gagal di langkah mana pun mengembalikan `version.properties` tanpa commit dan tanpa tag. `make publish` menolak bila tag atau APK belum ada, checksum tidak cocok, atau commit bertag belum ada di `origin/main`, lalu mendorong tag dan membuat **draf** rilis GitHub berisi APK dan `SHA256SUMS` (tidak pernah menerbitkan). `make bundle` membangun AAB bertanda untuk versi yang sudah bertag (HEAD harus commit bertag itu), memverifikasi tanda tangannya dengan `keytool` dari JDK yang sama dengan `scripts/gw` (apksigner tidak memverifikasi AAB), lalu menyalinnya ke folder rilis yang sama; unggah ke Play tetap manual, dan `make publish` tidak pernah mengunggah AAB ke GitHub.
 
 ```bash
 ./scripts/gw assembleDebug

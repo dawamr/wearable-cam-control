@@ -13,7 +13,10 @@ val versionMatch = Regex("(\\d+)\\.(\\d+)\\.(\\d+)").matchEntire(versionRaw)
     ?: throw GradleException("version.properties: VERSION harus berbentuk MAYOR.MINOR.PATCH (mis. 0.1.0), dapat: $versionRaw")
 val (vMajor, vMinor, vPatch) = versionMatch.destructured
 val appVersionName = versionRaw
-val appVersionCode = vMajor.toInt() * 10000 + vMinor.toInt() * 100 + vPatch.toInt()
+// Play menolak versionCode yang sama dalam satu aplikasi, jadi HP dan jam
+// dibedakan: HP memakai kelipatan 10, jam ditambah 1 (0.1.0 -> 1000 dan 1001).
+val appVersionCode = (vMajor.toInt() * 10000 + vMinor.toInt() * 100 + vPatch.toInt()) * 10
+val wearVersionCode = appVersionCode + 1
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -40,7 +43,9 @@ subprojects {
         configure<ApplicationExtension> {
             defaultConfig {
                 versionName = appVersionName
-                versionCode = appVersionCode
+                // Jam memakai versionCode +1 agar Play menerima keduanya
+                // dalam satu aplikasi (lihat :app-wear di settings.gradle.kts).
+                versionCode = if (project.name == "app-wear") wearVersionCode else appVersionCode
             }
         }
         if (!releaseSigning.isFile) return@withId
