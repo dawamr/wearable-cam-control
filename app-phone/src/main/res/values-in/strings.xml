@@ -45,8 +45,10 @@
     <string name="phase_streaming">Tampil di jam</string>
     <string name="phase_recording">Merekam video</string>
     <string name="phase_reconnecting">Menyambung ulang</string>
+    <string name="phase_paused">Preview dijeda</string>
     <string name="dial_paired">Jam terpasang</string>
     <string name="dial_open_watch">Buka FoldCam di jam</string>
+    <string name="dial_open_camera">Buka aplikasi kamera untuk melanjutkan</string>
     <string name="dial_live">%1$s · %2$d fps</string>
     <string name="row_watch">Jam</string>
     <string name="open_camera">Buka kamera</string>

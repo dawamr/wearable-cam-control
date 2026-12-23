@@ -16,6 +16,8 @@ sealed interface SessionState {
     data class Streaming(
         val transport: TransportKind,
         val fps: Int,
+        /** Kamera ada di depan, jadi gambarnya benar-benar dikirim (lihat FrameGate). */
+        val showing: Boolean = false,
     ) : SessionState
 }
 
@@ -27,14 +29,26 @@ class SessionManager
         private val current = MutableStateFlow<SessionState>(SessionState.Idle)
         val state: StateFlow<SessionState> = current
 
+        /** Disimpan juga selagi belum ada jam: yang menyambung belakangan mewarisinya. */
+        @Volatile
+        private var cameraShown = false
+
         fun captureStarted() = current.update { if (it == SessionState.Idle) SessionState.Waiting else it }
 
         fun watchAttached(transport: TransportKind) =
-            current.update { if (it == SessionState.Idle) it else SessionState.Streaming(transport, 0) }
+            current.update { if (it == SessionState.Idle) it else SessionState.Streaming(transport, 0, cameraShown) }
 
         fun watchDetached() = current.update { if (it is SessionState.Streaming) SessionState.Waiting else it }
 
         fun previewRate(fps: Int) = current.update { if (it is SessionState.Streaming) it.copy(fps = fps) else it }
 
-        fun captureStopped() = current.update { SessionState.Idle }
+        fun cameraInFront(inFront: Boolean) {
+            cameraShown = inFront
+            current.update { if (it is SessionState.Streaming) it.copy(showing = cameraShown) else it }
+        }
+
+        fun captureStopped() {
+            cameraShown = false
+            current.update { SessionState.Idle }
+        }
     }

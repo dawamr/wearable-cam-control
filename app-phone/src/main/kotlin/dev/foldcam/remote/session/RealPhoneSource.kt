@@ -213,5 +213,6 @@ private fun SessionState.toUi(): Session {
             SessionState.Waiting -> SessionPhase.CONNECTING
             is SessionState.Streaming -> SessionPhase.STREAMING
         }
-    return Session(phase, streaming?.transport, streaming?.fps, posture = null, watchName = "")
+    val paused = streaming?.showing == false
+    return Session(phase, streaming?.transport, streaming?.fps, posture = null, watchName = "", paused = paused)
 }

@@ -197,6 +197,20 @@ class RealPhoneSourceTest {
     }
 
     @Test
+    fun panelSaysThePreviewIsPausedWhileTheCameraIsNotInFront() {
+        registry.save(watch)
+        granted()
+        manager.captureStarted()
+        assertEquals(false, source.state.value.session.paused)
+
+        manager.watchAttached(TransportKind.WIFI)
+        assertEquals(true, source.state.value.session.paused)
+
+        manager.cameraInFront(true)
+        assertEquals(false, source.state.value.session.paused)
+    }
+
+    @Test
     fun listensOnlyWhileTheVisiblePairingScreenHasSecondsLeft() {
         source.visible(true)
         assertEquals(0, doors.size)

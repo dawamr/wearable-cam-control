@@ -94,7 +94,7 @@ fun StatusDial(
             SessionPhase.IDLE -> StateRing(FoldColors.Muted, width = RING)
             SessionPhase.CONNECTING, SessionPhase.RECONNECTING ->
                 StateRing(FoldColors.Signal, SPIN_ARC, spinning = true, width = RING)
-            SessionPhase.STREAMING -> StateRing(FoldColors.Live, width = RING)
+            SessionPhase.STREAMING -> StateRing(if (session.paused) FoldColors.Muted else FoldColors.Live, width = RING)
             SessionPhase.RECORDING -> StateRing(FoldColors.Rec, width = RING)
         }
         Column(
@@ -103,7 +103,7 @@ fun StatusDial(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                stringResource(session.phase.title()),
+                stringResource(session.title()),
                 fontSize = 20.sp,
                 lineHeight = 24.sp,
                 fontWeight = FontWeight.Bold,
@@ -115,11 +115,11 @@ fun StatusDial(
     }
 }
 
-private fun SessionPhase.title(): Int =
-    when (this) {
+internal fun Session.title(): Int =
+    when (phase) {
         SessionPhase.IDLE -> R.string.phase_idle
         SessionPhase.CONNECTING -> R.string.phase_connecting
-        SessionPhase.STREAMING -> R.string.phase_streaming
+        SessionPhase.STREAMING -> if (paused) R.string.phase_paused else R.string.phase_streaming
         SessionPhase.RECORDING -> R.string.phase_recording
         SessionPhase.RECONNECTING -> R.string.phase_reconnecting
     }
@@ -132,7 +132,9 @@ private fun detail(
     when (session.phase) {
         SessionPhase.IDLE -> stringResource(R.string.dial_paired)
         SessionPhase.CONNECTING -> stringResource(R.string.dial_open_watch)
-        SessionPhase.STREAMING, SessionPhase.RECORDING -> live(session)
+        SessionPhase.STREAMING ->
+            if (session.paused) stringResource(R.string.dial_open_camera) else live(session)
+        SessionPhase.RECORDING -> live(session)
         SessionPhase.RECONNECTING -> watchName
     }
 

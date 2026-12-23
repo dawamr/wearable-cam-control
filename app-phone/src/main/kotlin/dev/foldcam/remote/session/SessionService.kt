@@ -160,6 +160,7 @@ class SessionService : Service() {
             }.distinctUntilChanged()
                 .collect {
                     screen.cameraInFront(it)
+                    manager.cameraInFront(it)
                     Log.i(TAG, if (it) "preview dikirim: kamera di depan" else "preview ditahan: kamera tidak di depan")
                 }
         }

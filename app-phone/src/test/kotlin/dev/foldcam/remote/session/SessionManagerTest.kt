@@ -39,4 +39,33 @@ class SessionManagerTest {
         manager.captureStopped()
         assertEquals(SessionState.Idle, state)
     }
+
+    /** Gerbang frame tertutup sampai terbukti kamera di depan, jadi status "tampil" juga. */
+    @Test
+    fun streamingShowsNothingUntilTheCameraIsInFront() {
+        manager.captureStarted()
+        manager.watchAttached(TransportKind.WIFI)
+        assertEquals(false, (state as SessionState.Streaming).showing)
+
+        manager.cameraInFront(true)
+        assertEquals(true, (state as SessionState.Streaming).showing)
+
+        manager.cameraInFront(false)
+        assertEquals(false, (state as SessionState.Streaming).showing)
+    }
+
+    @Test
+    fun aWatchThatConnectsLaterInheritsTheCameraState() {
+        manager.captureStarted()
+        manager.cameraInFront(true)
+        assertEquals(SessionState.Waiting, state)
+
+        manager.watchAttached(TransportKind.WIFI)
+        assertEquals(true, (state as SessionState.Streaming).showing)
+
+        manager.captureStopped()
+        manager.captureStarted()
+        manager.watchAttached(TransportKind.WIFI)
+        assertEquals(false, (state as SessionState.Streaming).showing)
+    }
 }

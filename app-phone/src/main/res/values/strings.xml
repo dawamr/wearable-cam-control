@@ -45,8 +45,10 @@
     <string name="phase_streaming">Showing on the watch</string>
     <string name="phase_recording">Recording video</string>
     <string name="phase_reconnecting">Reconnecting</string>
+    <string name="phase_paused">Preview paused</string>
     <string name="dial_paired">Watch paired</string>
     <string name="dial_open_watch">Open FoldCam on the watch</string>
+    <string name="dial_open_camera">Open the camera app to resume</string>
     <string name="dial_live">%1$s · %2$d fps</string>
     <string name="row_watch">Watch</string>
     <string name="open_camera">Open camera</string>

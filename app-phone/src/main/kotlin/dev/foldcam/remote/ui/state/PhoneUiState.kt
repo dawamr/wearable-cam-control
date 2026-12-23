@@ -23,6 +23,8 @@ data class Session(
     val fps: Int?,
     val posture: Posture?,
     val watchName: String,
+    /** Jam tersambung tetapi tidak menerima gambar, karena kamera tidak di depan. */
+    val paused: Boolean = false,
 )
 
 sealed interface PhoneScreen {
