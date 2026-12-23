@@ -1,4 +1,4 @@
-# FoldCam Remote
+# WearCam
 
 Jam (Galaxy Watch 7) menjadi viewfinder dan remote untuk aplikasi kamera bawaan HP. Kamera tetap milik aplikasi bawaan, jadi hasil foto dan modenya tidak berubah.
 
@@ -10,7 +10,7 @@ Yang sudah jalan di kode: preview langsung, shutter foto, pairing dengan kode 6 
 
 1. Pasangkan jam dan HP lewat Bluetooth seperti biasa.
 2. Di HP, selesaikan izin sampai layar pairing tampil.
-3. Buka FoldCam di jam; kode 6 digit lalu muncul di kedua layar. Bila sama, tekan **Cocok** di jam dan **Pasangkan** di HP.
+3. Buka WearCam di jam; kode 6 digit lalu muncul di kedua layar. Bila sama, tekan **Cocok** di jam dan **Pasangkan** di HP.
 4. Di HP, tekan **Mulai sesi** dan pilih **Seluruh layar**.
 
 Untuk HP kedua, ulangi di HP itu. **Lupakan jam** di panel sesi melepas pasangan.
@@ -40,7 +40,7 @@ Aplikasi ini tidak memakai izin kamera atau mikrofon.
 
 ## Memasang APK di luar Play Store
 
-FoldCam memakai rekam layar dan Aksesibilitas, gabungan yang juga dipakai malware, jadi Android bisa curiga. Itu wajar. Pasang hanya APK yang kamu percaya sumbernya, atau bangun sendiri dari kode ini.
+WearCam memakai rekam layar dan Aksesibilitas, gabungan yang juga dipakai malware, jadi Android bisa curiga. Itu wajar. Pasang hanya APK yang kamu percaya sumbernya, atau bangun sendiri dari kode ini.
 
 - `adb install` adalah cara yang paling sedikit hambatannya.
 - Bila diunduh lewat browser atau aplikasi pesan, Play Protect bisa [memblokir pemasangan](https://developers.google.com/android/play-protect/warning-dev-guidance) aplikasi yang memakai Aksesibilitas.

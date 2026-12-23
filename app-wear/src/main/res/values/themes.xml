@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FoldCam" parent="@android:style/Theme.DeviceDefault">
+    <style name="Theme.WearCam" parent="@android:style/Theme.DeviceDefault">
         <item name="android:windowSwipeToDismiss">false</item>
         <item name="android:windowBackground">@android:color/black</item>
     </style>

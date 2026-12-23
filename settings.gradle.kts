@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FoldCamRemote"
+rootProject.name = "WearCam"
 
 include(":shared:protocol")
 include(":shared:design")

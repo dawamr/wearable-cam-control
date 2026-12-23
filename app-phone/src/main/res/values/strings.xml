@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FoldCam</string>
+    <string name="app_name">WearCam</string>
     <string name="step_counter">Step %1$d of %2$d</string>
-    <string name="local_only">FoldCam sends nothing to the internet. Everything stays between your phone and watch.</string>
+    <string name="local_only">WearCam sends nothing to the internet. Everything stays between your phone and watch.</string>
     <string name="allow">Allow</string>
     <string name="step_capture">Screen capture</string>
-    <string name="step_capture_why">Android shares the whole screen with FoldCam. FoldCam sends it only to your paired watch, and only while the camera app is in front, including notifications that pop up over it. Nothing is recorded, and the picture is encrypted between your phone and watch.\n\nChoose \"Entire screen\" when asked, or the watch stays black.</string>
+    <string name="step_capture_why">Android shares the whole screen with WearCam. WearCam sends it only to your paired watch, and only while the camera app is in front, including notifications that pop up over it. Nothing is recorded, and the picture is encrypted between your phone and watch.\n\nChoose \"Entire screen\" when asked, or the watch stays black.</string>
     <string name="step_accessibility">Accessibility</string>
-    <string name="step_accessibility_why">FoldCam uses the Accessibility service to:\n• read the camera app\'s buttons (shutter, modes, zoom, recording time), so the watch shows the camera\'s state;\n• press those buttons when you tap on the watch;\n• check which app is in front, so it never presses or streams outside the camera;\n• keep the screen on during a session.\n\nOnly the camera\'s state goes to your watch. It does not read what is in other apps, and nothing goes to the internet. You can turn it off in Settings at any time.</string>
+    <string name="step_accessibility_why">WearCam uses the Accessibility service to:\n• read the camera app\'s buttons (shutter, modes, zoom, recording time), so the watch shows the camera\'s state;\n• press those buttons when you tap on the watch;\n• check which app is in front, so it never presses or streams outside the camera;\n• keep the screen on during a session.\n\nOnly the camera\'s state goes to your watch. It does not read what is in other apps, and nothing goes to the internet. You can turn it off in Settings at any time.</string>
     <string name="step_notifications">Session notification</string>
     <string name="step_notifications_why">Keeps the session alive while you shoot.</string>
     <string name="step_bluetooth">Bluetooth</string>
     <string name="step_bluetooth_why">Connects to your watch, also outdoors without Wi-Fi.</string>
     <string name="step_background">Run in background</string>
-    <string name="step_background_why">Some phones freeze FoldCam behind the camera. Allow it to keep running. If you skip this, you can allow it later from the main screen.</string>
+    <string name="step_background_why">Some phones freeze WearCam behind the camera. Allow it to keep running. If you skip this, you can allow it later from the main screen.</string>
     <string name="pairing_title">Pair your watch</string>
-    <string name="pairing_body">Open FoldCam on the watch. A code then appears on both screens. If they match, press Match on the watch and Pair here.</string>
+    <string name="pairing_body">Open WearCam on the watch. A code then appears on both screens. If they match, press Match on the watch and Pair here.</string>
     <string name="code_expires">Pairing open for %1$d s · the key stays on your phone and watch</string>
     <string name="code_expired">Pairing closed. Search again to reopen it.</string>
     <string name="watch_found">%1$s · found via Bluetooth</string>
@@ -37,8 +37,8 @@
     <string name="calibration_manual">Calibrated</string>
     <string name="calibrate">Calibrate</string>
     <string name="clear_calibration">Clear calibration</string>
-    <string name="session_channel">FoldCam session</string>
-    <string name="session_sharing">FoldCam is sharing the screen</string>
+    <string name="session_channel">WearCam session</string>
+    <string name="session_sharing">WearCam is sharing the screen</string>
     <string name="bluetooth_off">Bluetooth is off; the watch cannot connect</string>
     <string name="no_camera_app">No camera app found</string>
     <string name="phase_connecting">Waiting for the watch</string>
@@ -47,7 +47,7 @@
     <string name="phase_reconnecting">Reconnecting</string>
     <string name="phase_paused">Preview paused</string>
     <string name="dial_paired">Watch paired</string>
-    <string name="dial_open_watch">Open FoldCam on the watch</string>
+    <string name="dial_open_watch">Open WearCam on the watch</string>
     <string name="dial_open_camera">Open the camera app to resume</string>
     <string name="dial_live">%1$s · %2$d fps</string>
     <string name="row_watch">Watch</string>

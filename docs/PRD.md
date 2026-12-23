@@ -1,4 +1,4 @@
-# PRD — FoldCam Remote
+# PRD — WearCam
 
 **Remote kamera Oppo Find N3 Fold dari Galaxy Watch 7, dengan live preview**
 
@@ -7,7 +7,7 @@
 | Status | Draft v0.1 |
 | Tanggal | 22 Desember 2026 |
 | Pemilik | Tuan |
-| Nama proyek | FoldCam Remote (nama kerja, dapat diganti) |
+| Nama proyek | WearCam, package ID `dev.wearcam.remote` (dipilih pemilik, 23 Desember 2026) |
 | Target perangkat | Oppo Find N3 Fold + Samsung Galaxy Watch 7 |
 | Distribusi | Open source di GitHub (MIT), APK via GitHub Releases |
 | Bukan tujuan | Publikasi ke Google Play Store |
@@ -16,9 +16,9 @@
 
 ## 1. Ringkasan
 
-FoldCam Remote adalah aplikasi Android + Wear OS yang mengubah Galaxy Watch 7 menjadi viewfinder dan remote control untuk **aplikasi kamera bawaan** Oppo Find N3 Fold. Pengguna menaruh HP (misalnya dilipat setengah sebagai tripod), melihat preview kamera secara real-time di jam, lalu memotret atau merekam video dari pergelangan tangan.
+WearCam adalah aplikasi Android + Wear OS yang mengubah Galaxy Watch 7 menjadi viewfinder dan remote control untuk **aplikasi kamera bawaan** Oppo Find N3 Fold. Pengguna menaruh HP (misalnya dilipat setengah sebagai tripod), melihat preview kamera secara real-time di jam, lalu memotret atau merekam video dari pergelangan tangan.
 
-Samsung Camera Controller tidak bekerja di HP non-Samsung, dan aplikasi remote pihak ketiga umumnya memakai kamera pengganti sehingga kehilangan pemrosesan Hasselblad dan mode khusus Oppo. FoldCam Remote menyelesaikan keduanya: preview di-stream dari layar HP, dan shutter ditekan pada aplikasi kamera bawaan itu sendiri.
+Samsung Camera Controller tidak bekerja di HP non-Samsung, dan aplikasi remote pihak ketiga umumnya memakai kamera pengganti sehingga kehilangan pemrosesan Hasselblad dan mode khusus Oppo. WearCam menyelesaikan keduanya: preview di-stream dari layar HP, dan shutter ditekan pada aplikasi kamera bawaan itu sendiri.
 
 Proyek dibangun dari nol, untuk pemakaian pribadi, dan di-open-source-kan agar orang lain dengan kombinasi perangkat serupa dapat memakai dan berkontribusi.
 
@@ -127,7 +127,7 @@ Use case utama (asumsi default, perlu konfirmasi):
 ### Persiapan pertama kali (HP)
 
 1. Install APK HP, buka aplikasi.
-2. Checklist onboarding: aktifkan Accessibility FoldCam, izinkan Bluetooth dan notifikasi, kecualikan dari optimasi baterai ColorOS.
+2. Checklist onboarding: aktifkan Accessibility WearCam, izinkan Bluetooth dan notifikasi, kecualikan dari optimasi baterai ColorOS.
 3. Aplikasi menampilkan token pairing.
 4. Jalankan wizard kalibrasi sekali (dapat diulang kapan saja).
 
@@ -140,8 +140,8 @@ Use case utama (asumsi default, perlu konfirmasi):
 ### Sesi foto
 
 1. Buka aplikasi kamera bawaan Oppo, atur mode dan posisi HP (misalnya flex/tent).
-2. Di HP, mulai sesi FoldCam; setujui dialog screen projection dengan pilihan **Entire screen**.
-3. Buka FoldCam di jam; preview muncul.
+2. Di HP, mulai sesi WearCam; setujui dialog screen projection dengan pilihan **Entire screen**.
+3. Buka WearCam di jam; preview muncul.
 4. Atur framing dari jam, pilih timer bila perlu, tekan shutter.
 5. Jam bergetar dan menampilkan konfirmasi; foto tersimpan di galeri oleh kamera bawaan.
 6. Akhiri sesi dari jam atau HP; stream dan foreground service berhenti.
@@ -317,7 +317,7 @@ Estimasi kasar part-time: M0 sekitar 1 minggu, M1 total 3–6 minggu sejak mulai
 
 ## 19. Pertanyaan terbuka
 
-1. Nama final proyek dan package ID (mis. `dev.<nama>.foldcam`).
+1. ~~Nama final proyek dan package ID.~~ Selesai: WearCam, `dev.wearcam.remote`.
 2. Prioritas use case: foto grup/selfie, video, atau seimbang? (default PRD: foto utama, video sekunder)
 3. Ukuran Galaxy Watch 7 yang dipakai (40 mm / 44 mm) untuk target resolusi preview.
 4. Versi Android/ColorOS di N3 Fold dan versi Wear OS di Watch 7 saat ini.

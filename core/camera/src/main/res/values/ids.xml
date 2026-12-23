@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Menandai jendela kalibrasi, supaya bisa dibedakan dari layar FoldCam sendiri. -->
-    <item name="foldcam_calibration" type="id" />
+    <!-- Menandai jendela kalibrasi, supaya bisa dibedakan dari layar WearCam sendiri. -->
+    <item name="wearcam_calibration" type="id" />
 </resources>

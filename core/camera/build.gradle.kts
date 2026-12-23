@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.foldcam.remote.camera"
+    namespace = "dev.wearcam.remote.camera"
     compileSdk {
         version =
             release(37) {

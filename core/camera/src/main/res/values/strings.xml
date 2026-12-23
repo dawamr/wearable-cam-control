@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">FoldCam Remote</string>
-    <string name="shutter_service_description">Lets your paired watch control the stock camera app. FoldCam reads the camera app\'s buttons (shutter, modes, zoom, recording time), presses them when you tap on the watch, checks which app is in front so it never acts or streams outside the camera, and keeps the screen on during a session. It does not read what is in other apps and nothing goes to the internet.</string>
+    <string name="app_name" translatable="false">WearCam</string>
+    <string name="shutter_service_description">Lets your paired watch control the stock camera app. WearCam reads the camera app\'s buttons (shutter, modes, zoom, recording time), presses them when you tap on the watch, checks which app is in front so it never acts or streams outside the camera, and keeps the screen on during a session. It does not read what is in other apps and nothing goes to the internet.</string>
     <string name="calibration_prompt">Tap the shutter button</string>
     <string name="calibration_check">Is the marker on the shutter?</string>
     <string name="calibration_save">Save</string>

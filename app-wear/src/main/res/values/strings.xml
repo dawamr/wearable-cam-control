@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FoldCam</string>
+    <string name="app_name">WearCam</string>
     <string name="wifi">Wi-Fi</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="recording_pill">REC %1$s</string>
@@ -13,14 +13,14 @@
     <string name="mode_portrait">Portrait</string>
     <string name="shot_taken">Captured</string>
     <string name="fail_camera">Open the camera on the phone</string>
-    <string name="fail_service_off">Turn on FoldCam accessibility on the phone</string>
+    <string name="fail_service_off">Turn on WearCam accessibility on the phone</string>
     <string name="fail_calibrating">Finish calibrating on the phone</string>
     <string name="fail_covered">Something on the phone covers the camera</string>
     <string name="fail_lens_hidden">Zoom unavailable. Tap zoom on the phone</string>
     <string name="fail_no_reply">Phone did not reply</string>
     <string name="tap_to_cancel">Tap to cancel</string>
     <string name="unpaired_title">Not paired</string>
-    <string name="unpaired_body">Open FoldCam on your phone</string>
+    <string name="unpaired_body">Open WearCam on your phone</string>
     <string name="pairing_title">Code matches?</string>
     <string name="pairing_confirm">Match</string>
     <string name="pairing_waiting">Press Pair on the phone</string>
@@ -31,7 +31,7 @@
     <string name="disconnected_body">Lost the link to the phone</string>
     <string name="disconnected_failed">Start a session on the phone</string>
     <string name="disconnected_ended">Session ended on the phone</string>
-    <string name="disconnected_update">Update FoldCam on phone and watch</string>
+    <string name="disconnected_update">Update WearCam on phone and watch</string>
     <string name="retrying">Trying again…</string>
     <string name="reconnect">Reconnect</string>
     <string name="fail_press">Shutter failed</string>

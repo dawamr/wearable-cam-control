@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FoldCam</string>
+    <string name="app_name">WearCam</string>
     <string name="wifi">Wi-Fi</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="recording_pill">REC %1$s</string>
@@ -13,14 +13,14 @@
     <string name="mode_portrait">Potret</string>
     <string name="shot_taken">Terpotret</string>
     <string name="fail_camera">Buka kamera di HP</string>
-    <string name="fail_service_off">Nyalakan aksesibilitas FoldCam di HP</string>
+    <string name="fail_service_off">Nyalakan aksesibilitas WearCam di HP</string>
     <string name="fail_calibrating">Selesaikan kalibrasi di HP</string>
     <string name="fail_covered">Ada yang menutupi kamera di HP</string>
     <string name="fail_lens_hidden">Zoom tidak tersedia. Ketuk zoom di HP</string>
     <string name="fail_no_reply">HP tidak membalas</string>
     <string name="tap_to_cancel">Tap untuk batal</string>
     <string name="unpaired_title">Belum dipasangkan</string>
-    <string name="unpaired_body">Buka FoldCam di HP</string>
+    <string name="unpaired_body">Buka WearCam di HP</string>
     <string name="pairing_title">Kode sama?</string>
     <string name="pairing_confirm">Cocok</string>
     <string name="pairing_waiting">Tekan Pasangkan di HP</string>
@@ -31,7 +31,7 @@
     <string name="disconnected_body">Sambungan ke HP hilang</string>
     <string name="disconnected_failed">Mulai sesi di HP</string>
     <string name="disconnected_ended">Sesi diakhiri di HP</string>
-    <string name="disconnected_update">Perbarui FoldCam di HP dan jam</string>
+    <string name="disconnected_update">Perbarui WearCam di HP dan jam</string>
     <string name="retrying">Mencoba lagi…</string>
     <string name="reconnect">Hubungkan lagi</string>
     <string name="fail_press">Shutter gagal</string>

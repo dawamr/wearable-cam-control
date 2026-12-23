@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.foldcam.remote"
+    namespace = "dev.wearcam.remote"
     compileSdk {
         version =
             release(37) {
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.foldcam.remote"
+        applicationId = "dev.wearcam.remote"
         minSdk = 31
         targetSdk = 36
         versionCode = 1

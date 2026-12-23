@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FoldCam</string>
+    <string name="app_name">WearCam</string>
     <string name="step_counter">Langkah %1$d dari %2$d</string>
-    <string name="local_only">FoldCam tidak mengirim apa pun ke internet. Semua berjalan lokal antara HP dan jam.</string>
+    <string name="local_only">WearCam tidak mengirim apa pun ke internet. Semua berjalan lokal antara HP dan jam.</string>
     <string name="allow">Izinkan</string>
     <string name="step_capture">Rekam layar</string>
-    <string name="step_capture_why">Android membagikan seluruh layar ke FoldCam. FoldCam hanya mengirimnya ke jam pasanganmu, dan hanya selagi aplikasi kamera di depan, termasuk notifikasi yang muncul di atasnya. Tidak ada yang direkam, dan gambarnya dienkripsi antara HP dan jam.\n\nPilih \"Seluruh layar\" saat diminta, atau jam tetap hitam.</string>
+    <string name="step_capture_why">Android membagikan seluruh layar ke WearCam. WearCam hanya mengirimnya ke jam pasanganmu, dan hanya selagi aplikasi kamera di depan, termasuk notifikasi yang muncul di atasnya. Tidak ada yang direkam, dan gambarnya dienkripsi antara HP dan jam.\n\nPilih \"Seluruh layar\" saat diminta, atau jam tetap hitam.</string>
     <string name="step_accessibility">Aksesibilitas</string>
-    <string name="step_accessibility_why">FoldCam memakai layanan Aksesibilitas untuk:\n• membaca tombol aplikasi kamera (shutter, mode, zoom, waktu rekam), supaya jam menampilkan keadaan kamera;\n• menekan tombol itu saat kamu mengetuk di jam;\n• memeriksa aplikasi mana yang di depan, supaya tidak menekan atau mengirim layar di luar kamera;\n• menahan layar tetap menyala selama sesi.\n\nYang dikirim ke jam hanya keadaan kamera. Isi aplikasi lain tidak dibaca, dan tidak ada yang dikirim ke internet. Bisa dimatikan kapan saja di Setelan.</string>
+    <string name="step_accessibility_why">WearCam memakai layanan Aksesibilitas untuk:\n• membaca tombol aplikasi kamera (shutter, mode, zoom, waktu rekam), supaya jam menampilkan keadaan kamera;\n• menekan tombol itu saat kamu mengetuk di jam;\n• memeriksa aplikasi mana yang di depan, supaya tidak menekan atau mengirim layar di luar kamera;\n• menahan layar tetap menyala selama sesi.\n\nYang dikirim ke jam hanya keadaan kamera. Isi aplikasi lain tidak dibaca, dan tidak ada yang dikirim ke internet. Bisa dimatikan kapan saja di Setelan.</string>
     <string name="step_notifications">Notifikasi sesi</string>
     <string name="step_notifications_why">Menjaga sesi tetap hidup selama memotret.</string>
     <string name="step_bluetooth">Bluetooth</string>
     <string name="step_bluetooth_why">Menyambung ke jam, juga di luar ruangan tanpa Wi-Fi.</string>
     <string name="step_background">Berjalan di latar</string>
-    <string name="step_background_why">Sebagian HP membekukan FoldCam di belakang kamera. Izinkan agar tetap berjalan. Bila dilewati, bisa diizinkan nanti dari layar utama.</string>
+    <string name="step_background_why">Sebagian HP membekukan WearCam di belakang kamera. Izinkan agar tetap berjalan. Bila dilewati, bisa diizinkan nanti dari layar utama.</string>
     <string name="pairing_title">Pasangkan jam</string>
-    <string name="pairing_body">Buka FoldCam di jam. Kode lalu muncul di kedua layar. Bila sama, tekan Cocok di jam dan Pasangkan di sini.</string>
+    <string name="pairing_body">Buka WearCam di jam. Kode lalu muncul di kedua layar. Bila sama, tekan Cocok di jam dan Pasangkan di sini.</string>
     <string name="code_expires">Pairing terbuka %1$d detik · kunci hanya ada di HP dan jam</string>
     <string name="code_expired">Pairing ditutup. Cari ulang untuk membukanya lagi.</string>
     <string name="watch_found">%1$s · ditemukan lewat Bluetooth</string>
@@ -37,8 +37,8 @@
     <string name="calibration_manual">Terkalibrasi</string>
     <string name="calibrate">Kalibrasi</string>
     <string name="clear_calibration">Hapus kalibrasi</string>
-    <string name="session_channel">Sesi FoldCam</string>
-    <string name="session_sharing">FoldCam sedang membagikan layar</string>
+    <string name="session_channel">Sesi WearCam</string>
+    <string name="session_sharing">WearCam sedang membagikan layar</string>
     <string name="bluetooth_off">Bluetooth mati; jam tidak bisa menyambung</string>
     <string name="no_camera_app">Aplikasi kamera tidak ditemukan</string>
     <string name="phase_connecting">Menunggu jam</string>
@@ -47,7 +47,7 @@
     <string name="phase_reconnecting">Menyambung ulang</string>
     <string name="phase_paused">Preview dijeda</string>
     <string name="dial_paired">Jam terpasang</string>
-    <string name="dial_open_watch">Buka FoldCam di jam</string>
+    <string name="dial_open_watch">Buka WearCam di jam</string>
     <string name="dial_open_camera">Buka aplikasi kamera untuk melanjutkan</string>
     <string name="dial_live">%1$s · %2$d fps</string>
     <string name="row_watch">Jam</string>
