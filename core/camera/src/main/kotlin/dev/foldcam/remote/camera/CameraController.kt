@@ -60,6 +60,12 @@ object CameraController {
             ?: ControlMessage.Camera(open = false)
     }
 
+    /** Jendela aktif milik kamera yang dikenal; hanya nama paketnya yang dilihat. False bila tidak terjawab. */
+    suspend fun inFront(): Boolean {
+        val service = ShutterService.current ?: return false
+        return handOff(READ_TIMEOUT_MS, { service.reader.post(it) }) { _, done -> done(service.cameraInFront()) } ?: false
+    }
+
     /** Menekan shutter kamera bawaan. Null bila tekanan terkirim, selain itu alasan gagalnya. */
     suspend fun pressShutter(): String? = press { service, wanted, done -> service.pressShutter(shutterPoint, wanted, done) }
 

@@ -42,7 +42,7 @@ private fun Step.look(): StepLook =
                 R.drawable.ic_accessibility_new,
                 R.string.step_accessibility,
                 R.string.step_accessibility_why,
-                R.string.open_settings,
+                R.string.agree_open_settings,
             )
         Step.NOTIFICATIONS ->
             StepLook(R.drawable.ic_notifications, R.string.step_notifications, R.string.step_notifications_why, R.string.allow)

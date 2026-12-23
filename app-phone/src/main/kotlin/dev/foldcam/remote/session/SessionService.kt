@@ -26,8 +26,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -148,6 +150,19 @@ class SessionService : Service() {
                 .distinctUntilChanged()
                 .collect { Log.i(TAG, it) }
         }
+        // Yang dikirim ke jam hanya layar kamera, bukan aplikasi lain yang dibuka selama sesi.
+        scope.launch {
+            flow {
+                while (true) {
+                    emit(CameraController.inFront())
+                    delay(GATE_MS)
+                }
+            }.distinctUntilChanged()
+                .collect {
+                    screen.cameraInFront(it)
+                    Log.i(TAG, if (it) "preview dikirim: kamera di depan" else "preview ditahan: kamera tidak di depan")
+                }
+        }
         // Jam dilupakan atau diganti: sambungan yang sedang jalan diputus.
         scope.launch {
             watches.watch.drop(1).collect {
@@ -186,10 +201,19 @@ class SessionService : Service() {
                 Intent(this, SessionService::class.java).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE,
             )
+        val open =
+            PendingIntent.getActivity(
+                this,
+                0,
+                checkNotNull(packageManager.getLaunchIntentForPackage(packageName)),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
         return Notification
             .Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle(getString(R.string.session_sharing))
+            .setContentText(getString(R.string.session_sharing_detail))
+            .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.end_session), stop).build())
             .build()
@@ -199,6 +223,7 @@ class SessionService : Service() {
         private const val CHANNEL = "session"
         private const val NOTIFICATION_ID = 1
         private const val RATE_MS = 1_000L
+        private const val GATE_MS = 250L
         private const val ACTION_START = "dev.foldcam.remote.session.START"
         private const val ACTION_STOP = "dev.foldcam.remote.session.STOP"
         private const val EXTRA_RESULT = "result"

@@ -12,8 +12,6 @@ import dev.foldcam.remote.transport.Connection
 import dev.foldcam.remote.transport.LinkServer
 import java.io.Closeable
 import java.io.IOException
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.util.UUID
 
@@ -53,18 +51,7 @@ internal class PhoneLinks(
     }
 
     /** Alamat yang diberikan ke jam; null berarti hanya Bluetooth. */
-    fun wifiHost(): String? =
-        if (!tcpVideo) {
-            null
-        } else {
-            NetworkInterface
-                .getNetworkInterfaces()
-                .asSequence()
-                .filter { it.name.startsWith("wlan") }
-                .flatMap { it.inetAddresses.asSequence() }
-                .firstOrNull { it is Inet4Address }
-                ?.hostAddress
-        }
+    fun wifiHost(): String? = if (!tcpVideo) null else currentWifiAddresses().firstOrNull()?.hostAddress
 
     private fun tcp(
         port: Int,
@@ -79,7 +66,8 @@ internal class PhoneLinks(
                 return false
             }
         val accept = {
-            val client = socket.accept()
+            // Port terbuka di semua antarmuka; yang dilayani hanya yang datang lewat Wi-Fi, bukan seluler atau VPN.
+            val client = socket.acceptWhen { it in currentWifiAddresses() }
             client.tcpNoDelay = true
             client.sendBufferSize = SEND_BUFFER
             // Klien tanpa hello diputus; sesudah hello sah batasnya dicabut.
@@ -119,7 +107,7 @@ internal class PhoneLinks(
         serve: (Connection, ByteArray) -> Unit,
         closeSocket: () -> Unit,
     ): Closeable {
-        val server = LinkServer(accept, keyFor, channel, serve).also { it.start() }
+        val server = LinkServer(accept, keyFor, channel, serve = serve).also { it.start() }
         return Closeable {
             server.stop()
             closeSocket()

@@ -19,12 +19,14 @@ Untuk HP kedua, ulangi di HP itu. **Lupakan jam** di panel sesi melepas pasangan
 
 | Izin | Dipakai untuk |
 |---|---|
-| Rekam layar (diminta tiap sesi) | Mengirim tampilan layar HP ke jam. Jam menampilkan potongan persegi di tengah layar selama sesi, termasuk notifikasi yang muncul di situ. |
-| Aksesibilitas | Menekan shutter di aplikasi kamera. Dibatasi ke paket aplikasi kamera, dan jendela aktif diperiksa sebelum menekan. |
+| Rekam layar (diminta tiap sesi) | Mengirim potongan persegi di tengah layar HP ke jam, hanya selagi aplikasi kamera di depan, termasuk notifikasi yang muncul di atasnya. Tidak direkam ke berkas. |
+| Aksesibilitas | Membaca tombol aplikasi kamera (shutter, mode, zoom, waktu rekam), menekannya atas perintah jam, memeriksa aplikasi mana yang di depan, dan menahan layar tetap menyala selama sesi. Isi aplikasi lain tidak dibaca. |
 | Bluetooth | Pairing, kontrol, dan preview cadangan. |
 | Notifikasi | Menampilkan sesi yang sedang berjalan. |
 | Berjalan di latar (abaikan optimasi baterai) | Menjaga sesi hidup di belakang aplikasi kamera. |
-| Internet | Hanya sambungan lokal HP dan jam lewat Wi-Fi. Tidak ada server, akun, atau analitik. |
+| Internet | Hanya sambungan lokal HP dan jam lewat Wi-Fi (TCP 47800 dan 47801, hanya selama sesi). Tidak ada server, akun, atau analitik. |
+| Layanan latar (`FOREGROUND_SERVICE`, `..._MEDIA_PROJECTION`) | Menjalankan sesi dengan notifikasi yang selalu terlihat. |
+| Status dan permintaan jaringan (hanya jam) | Meminta jam memakai Wi-Fi, bukan jaringan lewat HP. |
 
 Aplikasi ini tidak memakai izin kamera atau mikrofon.
 
@@ -32,7 +34,17 @@ Aplikasi ini tidak memakai izin kamera atau mikrofon.
 
 - Saat pairing, HP membuat kunci acak 256 bit dan mengirimnya sekali ke jam lewat Bluetooth. Sesudahnya kunci tidak pernah dikirim lagi.
 - Tiap sambungan kedua sisi saling membuktikan memegang kunci, dan tiap pesan kontrol ditandai, sehingga orang lain di jaringan yang sama tidak bisa menekan shutter.
+- Port di HP hanya melayani sambungan yang datang lewat Wi-Fi (bukan seluler atau VPN). Yang belum membuktikan kunci diputus sesudah 5 detik, dan hanya 4 yang boleh menunggu sekaligus per port.
+- Kunci pasangan tersimpan di data privat aplikasi dan tidak ikut cadangan cloud maupun pemindahan ke HP baru.
 - **Preview lewat Wi-Fi tidak dienkripsi.** Orang yang bisa menyadap jaringan Wi-Fi yang sama bisa melihat gambar layar HP selama sesi. Di jaringan yang tidak dipercaya, matikan Wi-Fi jam supaya preview lewat Bluetooth.
+
+## Memasang APK di luar Play Store
+
+FoldCam memakai rekam layar dan Aksesibilitas, gabungan yang juga dipakai malware, jadi Android bisa curiga. Itu wajar. Pasang hanya APK yang kamu percaya sumbernya, atau bangun sendiri dari kode ini.
+
+- `adb install` adalah cara yang paling sedikit hambatannya.
+- Bila diunduh lewat browser atau aplikasi pesan, Play Protect bisa [memblokir pemasangan](https://developers.google.com/android/play-protect/warning-dev-guidance) aplikasi yang memakai Aksesibilitas.
+- Bila sakelar Aksesibilitas tidak bisa dinyalakan, Android menerapkan [setelan terbatas](https://support.google.com/android/answer/12623953). Google menyarankan membukanya hanya bila kamu percaya pembuat aplikasinya.
 
 ## Membangun
 

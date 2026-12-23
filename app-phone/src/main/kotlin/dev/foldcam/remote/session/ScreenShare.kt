@@ -30,6 +30,7 @@ internal class ScreenShare(
     private val lock = Any()
     private var sender: VideoSender? = null
     private var owner: Connection? = null
+    private val gate = FrameGate<Surface> { display.surface = it }
     private val densityDpi: Int
     private val display: VirtualDisplay
 
@@ -71,9 +72,10 @@ internal class ScreenShare(
             )
     }
 
-    override fun attach(surface: Surface?) {
-        display.surface = surface
-    }
+    override fun attach(surface: Surface?) = gate.attach(surface)
+
+    /** Frame hanya mengalir selagi [inFront]; di awal dianggap tidak. */
+    fun cameraInFront(inFront: Boolean) = gate.allow(inFront)
 
     /** Memblokir selama [connection] menonton. Penonton baru menggantikan yang lama. */
     fun serve(

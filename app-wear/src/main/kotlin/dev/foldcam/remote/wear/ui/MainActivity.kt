@@ -102,7 +102,7 @@ class WatchViewModel : ViewModel() {
         }
         val upgrade = { phone: PhoneId, host: String ->
             val link = selector.upgrade(phone, host)
-            Log.i(TAG, "uji Wi-Fi $host: ${if (link == null) "gagal" else "tersambung"}")
+            Log.i(TAG, "uji Wi-Fi: ${if (link == null) "gagal" else "tersambung"}")
             link?.let(::AndroidWatchLink)
         }
         val source = RealWatchSource(viewModelScope, open, upgrade, Dispatchers.IO) { UUID.randomUUID().toString() }

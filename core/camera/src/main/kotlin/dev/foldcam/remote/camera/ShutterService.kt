@@ -18,6 +18,8 @@ private fun findShutter(
         it.isVisibleToUser && profile.isShutter(it.viewIdResourceName, it.text, it.contentDescription)
     }
 
+internal fun AccessibilityService.cameraInFront(): Boolean = profileFor(freshRoot()?.packageName) != null
+
 /** Menjalankan [block] hanya bila kamera yang dikenal ada di depan. */
 private fun AccessibilityService.onCamera(
     onResult: (String?) -> Unit,

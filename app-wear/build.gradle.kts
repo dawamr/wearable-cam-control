@@ -24,6 +24,12 @@ android {
         versionName = "0.0.1"
     }
 
+    // Tanpa blob daftar dependensi yang dienkripsi untuk Google Play: APK ini dibagikan di luar Play.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

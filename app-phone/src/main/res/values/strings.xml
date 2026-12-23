@@ -5,9 +5,9 @@
     <string name="local_only">FoldCam sends nothing to the internet. Everything stays between your phone and watch.</string>
     <string name="allow">Allow</string>
     <string name="step_capture">Screen capture</string>
-    <string name="step_capture_why">Streams the camera screen to your watch. Choose \"Entire screen\" when asked, or the watch stays black.</string>
+    <string name="step_capture_why">Android shares the whole screen with FoldCam. FoldCam sends it only to your paired watch, and only while the camera app is in front, including notifications that pop up over it. Nothing is recorded or sent to the internet; over Wi-Fi the picture is not encrypted yet.\n\nChoose \"Entire screen\" when asked, or the watch stays black.</string>
     <string name="step_accessibility">Accessibility</string>
-    <string name="step_accessibility_why">Presses the shutter and mode buttons in the camera app for you.</string>
+    <string name="step_accessibility_why">FoldCam uses the Accessibility service to:\n• read the camera app\'s buttons (shutter, modes, zoom, recording time), so the watch shows the camera\'s state;\n• press those buttons when you tap on the watch;\n• check which app is in front, so it never presses or streams outside the camera;\n• keep the screen on during a session.\n\nOnly the camera\'s state goes to your watch. It does not read what is in other apps, and nothing goes to the internet. You can turn it off in Settings at any time.</string>
     <string name="step_notifications">Session notification</string>
     <string name="step_notifications_why">Keeps the session alive while you shoot.</string>
     <string name="step_bluetooth">Bluetooth</string>
@@ -55,7 +55,8 @@
     <string name="forget_ends_session">The current session will end.</string>
     <string name="cancel">Cancel</string>
     <string name="continue_step">Continue</string>
-    <string name="open_settings">Open Settings</string>
     <string name="pairing_bluetooth_off">Bluetooth is off, so the watch cannot find this phone.</string>
     <string name="turn_on_bluetooth">Turn on Bluetooth</string>
+    <string name="agree_open_settings">Agree and open Settings</string>
+    <string name="session_sharing_detail">Only the camera app is sent to your watch</string>
 </resources>

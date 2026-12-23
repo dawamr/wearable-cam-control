@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="shutter_service_description">Menekan tombol shutter di aplikasi kamera saat diminta dari jam.</string>
+    <string name="shutter_service_description">Membuat jam pasanganmu bisa mengendalikan aplikasi kamera bawaan. FoldCam membaca tombol aplikasi kamera (shutter, mode, zoom, waktu rekam), menekannya saat kamu mengetuk di jam, memeriksa aplikasi mana yang di depan supaya tidak bertindak atau mengirim layar di luar kamera, dan menahan layar tetap menyala selama sesi. Isi aplikasi lain tidak dibaca dan tidak ada yang dikirim ke internet.</string>
     <string name="calibration_prompt">Ketuk tombol shutter</string>
     <string name="calibration_check">Penandanya tepat di shutter?</string>
     <string name="calibration_save">Simpan</string>

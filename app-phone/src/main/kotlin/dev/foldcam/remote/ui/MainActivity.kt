@@ -181,7 +181,8 @@ class MainActivity :
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         val model = ViewModelProvider(this)[PhoneViewModel::class.java]
-        val scene = intent.getStringExtra("scene")
+        // Hanya build debug: di rilis, aplikasi lain tidak boleh bisa memunculkan layar palsu.
+        val scene = intent.getStringExtra("scene").takeIf { BuildConfig.DEBUG }
         val foldable = packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
         // Peluncur izin harus terdaftar sebelum Activity dimulai.
         permissions.hashCode()
